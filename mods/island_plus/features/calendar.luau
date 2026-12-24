@@ -129,17 +129,21 @@ local function setDate(date, day)
     date.year, date.month, date.day = new.year, new.month, new.day
 end
 
+-- Lists of letters that are to come, and how long they are
+local LETTERS = { ListTomorrowNpc = 30, ListTomorrowSystem = 24, ListInScene = 8, ListMilage = 5, ListCatalog = 5,
+    ListCommune = 8, unknown_0b19f47f = 5, ListHotelCatalog = 5 }
+
 -- The last day of the island was so long ago for the game; with its dates moved along, it is yesterday, and what was
 -- before keeps its distance. Turned back to the first year, everything the island remembers goes with it.
 local function moveDates(last, by)
-    local function move(date)
-        local day = midnight(date)
-        if day and day <= last then
-            setDate(date, day + by)
-        end
-    end
     local land = acnh.land()
     local isBack = by < 0
+    local function move(date)
+        local day = midnight(date)
+        if day and (day <= last or isBack) then
+            setDate(date, math.max(day + by, at(2000, 1, 1)))
+        end
+    end
 
     local villagers = land.Npc.NpcVillager
     local function moveOf(list, count)
@@ -155,6 +159,7 @@ local function moveDates(last, by)
             end
             if isBack then
                 move(list[i].PhraseSetDate)
+                move(list[i].BirthDate) -- the day it came
                 for j = 0, 159 do
                     move(list[i].LightMemory[j].LastTalkDate)
                     move(list[i].LightMemory[j].HandleNameUpdateDate)
@@ -179,6 +184,7 @@ local function moveDates(last, by)
             move(land.BulletinBoard.Stock.Buffer[i].Date)
         end
         move(land.NpcCamp.LastVisitTime)
+        move(villagers.Quest.Sick.CureDate)
     end
 
     for _, player in acnh.players() do
@@ -191,6 +197,21 @@ local function moveDates(last, by)
             end
             for i = 0, 4 do
                 move(player.other.Memories.Memories[i].Date)
+            end
+            -- Letters that are to come, and the one to yourself
+            for list, count in LETTERS do
+                for i = 0, count - 1 do
+                    local letter = player.other.PostingReserveList[list][i]
+                    move(if list == "ListMilage" then letter.Date else letter.ReserveBase.Date)
+                end
+            end
+            local mail = player.other.MailUserInfo
+            move(mail.TemporaryMail.MailText.MailPackage.Date)
+            move(mail.FutureMail.MailText.MailPackage.Date)
+            move(mail.FutureMailDate)
+            move(player.other.MoveOutBoxMoney)
+            for _, unknown in { "unknown_b58743fe", "unknown_a4e58b58", "unknown_bbfb1a0c" } do
+                move(player.other[unknown])
             end
         end
     end

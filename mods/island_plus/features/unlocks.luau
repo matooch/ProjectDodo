@@ -4,6 +4,7 @@
 -- Only "you may" flags are set, none of a story's or a tutorial's (Rco..., Sza..., Owl...), so those still play.
 local acnh = require("@acnh")
 local tables = require("@acnh/tables")
+local personal = require("./personal")
 
 local types = acnh.types
 
@@ -42,25 +43,29 @@ local function learnRecipes(player)
     if not recipes then
         return
     end
-    local learned = player.other.CraftingRecipeCollect.RecipeCollectBit
-    for _, recipe in recipes do
-        learned[recipe.UniqueID] = true
-    end
+    local collect = player.other.CraftingRecipeCollect
+    personal.write(player.index, collect._address, 0x1400, function()
+        for _, recipe in recipes do
+            collect.RecipeCollectBit[recipe.UniqueID] = true
+        end
+    end)
 end
 
 -- The bag is the second half of the pockets: 0, 10 or 20 of its slots are in use. Those that open are made empty
 local function fullPockets(player)
     local baggage = player.other.ItemBaggage
     local bag = baggage.ItemBag.ItemHolder
-    for i = bag.CurrentUseSize, 19 do
-        local slot = bag.Item[i]
-        local none = types.SaveItemName.temp()
-        none.UniqueID = NO_ITEM
-        slot.UniqueID, slot.SystemParam, slot.AdditionalParam, slot.FreeParam =
-            none.UniqueID, none.SystemParam, none.AdditionalParam, none.FreeParam
-    end
-    bag.CurrentUseSize = 20
-    baggage.ExpandBaggage = 2
+    personal.write(player.index, baggage._address, 0x17c, function()
+        for i = bag.CurrentUseSize, 19 do
+            local slot = bag.Item[i]
+            local none = types.SaveItemName.temp()
+            none.UniqueID = NO_ITEM
+            slot.UniqueID, slot.SystemParam, slot.AdditionalParam, slot.FreeParam =
+                none.UniqueID, none.SystemParam, none.AdditionalParam, none.FreeParam
+        end
+        bag.CurrentUseSize = 20
+        baggage.ExpandBaggage = 2
+    end)
 end
 
 local function apply(settings)

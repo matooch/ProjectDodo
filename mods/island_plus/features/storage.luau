@@ -2,10 +2,12 @@
 -- pockets into it, tools staying. Inside your own home storage opens from anywhere, so this does too.
 local acnh = require("@acnh")
 local ui = require("@acnh/ui")
+local personal = require("./personal")
 
 local types = acnh.types
 
 local NO_ITEM = 0xfffe
+local BAGGAGE_SIZE = 0x17c
 local BUTTON = "minus" -- ZL and ZR also turn the categories
 
 local kinds -- ItemKind's rows by the hash of their Label
@@ -50,7 +52,10 @@ local function putAway(player, keepTools)
             or not types.Storage.put(player, item) then
             stayed += 1
         else
-            empty(item)
+            local resident = acnh.resident(player)
+            personal.write(player, resident.other.ItemBaggage._address, BAGGAGE_SIZE, function()
+                empty(item)
+            end)
             moved += 1
         end
     end

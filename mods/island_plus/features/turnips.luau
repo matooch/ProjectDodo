@@ -5,6 +5,9 @@ local acnh = require("@acnh")
 local phone = require("@acnh/phone")
 local screen = require("@acnh/screen")
 local money = require("./money")
+local date = require("./gamedate")
+
+local dateOf, today = date.of, date.today
 
 local types = acnh.types
 
@@ -54,26 +57,35 @@ return {
             end
         end
 
-        -- Today's prices, rolled once a day of the island
-        local function today()
-            if not on() then
-                return
-            end
-            local data, day = prices(), game.data.day or 1
-            if data.day ~= day or not data.buy then
-                data.day = day
+        -- The prices of a date of the game's (year * 10000 + month * 100 + day), rolled once, and written
+        local function pricesOf(date)
+            local data = prices()
+            if data.date ~= date or not data.buy then
+                data.date = date
                 data.buy, data.am, data.pm = money.turnipDay(math.random)
-                print(`island_plus: turnips of day {day}: buy {data.buy}, sell {data.am} and {data.pm}`)
+                print(`island_plus: turnips of {date}: buy {data.buy}, sell {data.am} and {data.pm}`)
             end
             write()
         end
 
-        ctx.onNewDay(today)
-        ctx.onFirstActive(today)
-
+        -- A plain write into the land while the island runs is undone by the next save: what counts is written as the
+        -- island loads, also for the same day again. Before the day change, and after it, which may roll its own
         types.DayChange.apply:before(function(change)
             if on() then
                 mem.write("u8", change._address + SPOIL, 0)
+                pricesOf(dateOf(change.today))
+            end
+        end)
+        types.DayChange.apply:after(function()
+            if on() then
+                write()
+            end
+        end)
+
+        -- Turned on while the island runs: written now, and again at the next load
+        ctx.onFirstActive(function()
+            if on() then
+                pricesOf(today())
             end
         end)
 
@@ -149,7 +161,9 @@ return {
                     column:text("The turnip market opens on your island's second day.", { wrap = true, size = 30 })
                     return
                 end
-                today() -- a day the mod did not see begin, and the save may hold the game's prices
+                if not prices().buy then
+                    pricesOf(today())
+                end
                 local function line(text)
                     column:text(text, { size = 30, room = 48 })
                 end

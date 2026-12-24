@@ -19,6 +19,7 @@ local category, search = 1, nil
 local shown = {} -- the entries of the category and search
 local picked = nil -- an entry
 local variant, body, fabric, count = 1, 0, 0, 1
+local note = "" -- what the last purchase did: a toast does not show over the screen
 local pictures, texts = {}, {}
 
 local function filter()
@@ -32,7 +33,7 @@ end
 
 local function pick(entry)
     if entry ~= picked then
-        picked, variant, body, fabric, count = entry, 1, 0, 0, 1
+        picked, variant, body, fabric, count, note = entry, 1, 0, 0, 1, ""
     end
 end
 
@@ -135,18 +136,17 @@ local function order()
     local pockets, stored, paid = buy.purchase(me, item, wanted, each, one.listed)
     local got = pockets + stored
     if got == 0 then
-        screen.toast(if each > buy.money(me) then "Not enough Bells" else "No room in your pockets or storage")
+        note = if each > buy.money(me) then "Not enough Bells" else "No room in your pockets or storage"
         return
     end
     print(`island_plus: catalog: item {one.id} ({body},{fabric}) x{got}, {pockets} to pockets, {stored} to storage, {paid} Bells`)
-    local text = `{got} {entry.name}: {pockets} to pockets`
+    note = `{pockets} to your pockets`
     if stored > 0 then
-        text ..= `, {stored} to storage`
+        note ..= `, {stored} to storage`
     end
     if got < wanted then
-        text ..= ` ({wanted - got} not bought)`
+        note ..= `, {wanted - got} not bought`
     end
-    screen.toast(text)
 end
 
 -- The list as it is now, with the cursor on its first item
@@ -245,6 +245,9 @@ app = screen.new({
             local me = acnh.me()
             return me and `You have {buy.money(me)} Bells` or ""
         end, { size = 24, color = INK, room = 48, width = 520 })
+        side:text(function()
+            return note
+        end, { size = 26, color = INK, room = 64, width = 520 })
         side:number("Quantity", function()
             return count
         end, function(value)

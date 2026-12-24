@@ -3341,7 +3341,7 @@ void saves_popup() {
 
 const char* managed_mod_text(const std::string& id) {
     if (id == "ptbr") return tr("launcher.mods.managed.language");
-    if (id == "speedfix60") return tr("launcher.mods.managed.fps");
+    if (id == "speedfix60" || id == "speedfix120") return tr("launcher.mods.managed.fps");
     return tr("launcher.mods.managed");
 }
 
@@ -4039,7 +4039,7 @@ void page_settings() {
     // No choice yet: 60 when the SpeedFix is in the game folder, as the game itself (config.cpp).
     setting_row("video.framerate", "video.framerate.desc", "video.frame_rate",
                 is_dir(g_build.data + "/mods/speedfix60/romfs") ? "60" : "30",
-                {{"30", tr("video.framerate.30")}, {"60", tr("video.framerate.60")}});
+                {{"30", tr("video.framerate.30")}, {"60", tr("video.framerate.60")}, {"120", "120 fps"}});
     setting_row("game.river_jump", "game.river_jump.desc", "game.river_jump", "0",
                 {{"0", tr("common.off")}, {"1", tr("common.on")}});
     // Read by play(), not by the game: the builder runs before it (shader_popup).

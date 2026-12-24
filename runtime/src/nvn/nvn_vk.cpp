@@ -35,6 +35,7 @@
 
 namespace nx {
 uint64_t tick_period_ns();  // hle_vi.cpp: the display's measured 60 Hz tick
+int display_tick_hz();       // hle_vi.cpp: that tick's rate, 60, or 120 with video.frame_rate = 120
 void vblank_hold();  // hle_vi.cpp: waits for the vblank before the one the image is due at
 }
 
@@ -1558,17 +1559,17 @@ uint64_t g_replay_presents = 0;
 // was shown round(refresh / 60) refreshes, so the game ran at 72 fps on 144 Hz (too fast) or 55 on 165 Hz (too slow),
 // and with VSync on the frame rate was not capped at 60. There the timer paces the game, and FIFO still shows each
 // frame on a refresh, without tearing.
-bool refresh_is_multiple_of_60() {
+bool refresh_is_multiple_of_tick() {
     const int hz = plat::display_refresh_hz();
-    if (hz <= 0) return true;  // unknown: as 60 Hz
-    const double r = hz / 60.0;
+    if (hz <= 0) return true;  // unknown: as the tick's (60 Hz, or 120 with video.frame_rate = 120)
+    const double r = double(hz) / display_tick_hz();
     const long k = std::lround(r);
     return k >= 1 && std::fabs(r - double(k)) <= 0.03 * double(k);
 }
 
 bool present_vsync_paced() {
     static const bool off = std::getenv("NX_VSYNC_PACING") && std::getenv("NX_VSYNC_PACING")[0] == '0';
-    return !off && g_fifo.load() && !framegen_wanted() && !plat::headless() && refresh_is_multiple_of_60();
+    return !off && g_fifo.load() && !framegen_wanted() && !plat::headless() && refresh_is_multiple_of_tick();
 }
 
 // Not before the first picture: the window may still be hidden, and a hidden one's black frames may go by faster.
@@ -1689,7 +1690,7 @@ void gpu_present(uint64_t texture, const int32_t* crop, int interval) {
     // A display faster than the game: the frame again each refresh between two. Not with AMD frame generation, whose
     // own frame fills that refresh: a repeat was a game frame to it, and each one waited out its pacing (40 fps).
     if (present_vsync_paced() && interval > 0 && !ffx_fg_on()) {
-        const int repeats = std::max(1, int(std::lround(double(interval) * plat::display_refresh_hz() / 60.0))) - 1;
+        const int repeats = std::max(1, int(std::lround(double(interval) * plat::display_refresh_hz() / display_tick_hz()))) - 1;
         const uint64_t start = plat::monotonic_ns();
         uint64_t shortest = UINT64_MAX, t = start;
         for (int k = 0; k < repeats && g_swapchain && !plat::window_minimized(); k++) {

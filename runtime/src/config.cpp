@@ -129,12 +129,17 @@ std::string fps_cap(const std::string& v) { return v == "30" ? "30" : ""; }
 // "60native": the game's logic steps at 60 Hz too (games/acnh/native60.cpp, docs/NATIVE60.md).
 // "60": tmouh's SpeedFix (tools/setup_60fps.sh) rescales the game for 60 updates a second; without it, 60 presents a
 // second would run the game twice as fast, so "60" stays at 30 until it is installed.
-bool speedfix_installed() {
+// "120": his SpeedFix for 120 updates a second, the same way (mods/speedfix120). The game's code holds one of the two,
+// so a game folder has the files of the one it was prepared with (acnh_prepare, NX_PREPARE_SPEEDFIX).
+bool speedfix_installed(const std::string& rate) {
     std::error_code ec;
-    return std::filesystem::is_directory(std::filesystem::u8path(plat::data_root() + "/mods/speedfix60/romfs"), ec);
+    return (rate == "60" || rate == "120") &&
+           std::filesystem::is_directory(std::filesystem::u8path(plat::data_root() + "/mods/speedfix" + rate + "/romfs"), ec);
 }
-std::string speedfix(const std::string& v) { return v == "60" && speedfix_installed() ? "1" : ""; }
-std::string interval(const std::string& v) { return (v == "60" && speedfix_installed()) || v == "60native" ? "1" : ""; }
+std::string speedfix(const std::string& v) { return speedfix_installed(v) ? "1" : ""; }
+std::string interval(const std::string& v) { return (v == "60" && speedfix_installed(v)) || v == "60native" ? "1" : ""; }
+// 120: the patch asks for each frame's interval itself (1, and 2 in the NES games), in ticks of 120 Hz
+std::string display_hz(const std::string& v) { return v == "120" && speedfix_installed(v) ? "120" : ""; }
 std::string native60(const std::string& v) { return v == "60native" ? "1" : ""; }
 // lsfg-vk is a Vulkan layer of its own. "off" says so: frame generation is on by default on Android.
 std::string framegen(const std::string& v) { return v == "builtin" ? "1" : v.empty() ? "" : "0"; }
@@ -164,6 +169,7 @@ const Mapping kMappings[] = {
     {"video.anisotropy", "NX_ANISOTROPY", game_empty, true},  // 2 .. 16 (nvn_sampler.cpp)
     {"video.gpu", "NX_GPU", auto_empty, true},
     {"video.frame_rate", "NX_PRESENT_INTERVAL", interval, true},
+    {"video.frame_rate", "NX_DISPLAY_HZ", display_hz, true},
     {"video.frame_rate", "NX_NATIVE60", native60, true},
     {"video.frame_rate", "NX_SPEEDFIX", speedfix, true},
     {"video.frame_cap", "NX_FPS_CAP", fps_cap, true},
@@ -398,8 +404,11 @@ void config_apply() {
                     tr.language, game_lang.c_str());
         }
     }
-    if (const char* sf = std::getenv("NX_SPEEDFIX"); sf && sf[0] == '1')  // its parameter files go with its code
-        mods = mods.empty() ? "speedfix60" : mods + ",speedfix60";
+    if (const char* sf = std::getenv("NX_SPEEDFIX"); sf && sf[0] == '1') {  // its parameter files go with its code
+        const char* hz = std::getenv("NX_DISPLAY_HZ");
+        const std::string files = hz && std::atoi(hz) == 120 ? "speedfix120" : "speedfix60";
+        mods = mods.empty() ? files : mods + "," + files;
+    }
     if (!mods.empty()) set_env_default("NX_MODS", mods);
     const size_t count = g_entries.size();
     lk.unlock();  // the clock reads the settings itself

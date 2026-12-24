@@ -13,6 +13,7 @@
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <functional>
 #include <map>
 #include <mutex>
@@ -264,6 +265,15 @@ Tree tree_of(const fs::path& dir) {
 // tmouh's SpeedFix for main 3.0.3 (prepare/recomp/acnh/SPEEDFIX.md), "" for any other build
 std::string speedfix_for(const std::string& build_id) {
     if (build_id != "FF1D1C05670DB6021C85B624A710B963") return "";  // main 3.0.3
+    // NX_PREPARE_SPEEDFIX=<file.pchtxt>: another patch of main 3.0.3 in its place (tmouh's for 120 FPS, whose files
+    // then go to the game folder's mods/speedfix120/romfs)
+    if (const char* file = std::getenv("NX_PREPARE_SPEEDFIX"); file && *file) {
+        std::ifstream in(file, std::ios::binary);
+        const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        if (text.find("@nsobid-" + build_id) == std::string::npos)
+            fail(std::string(file) + ": not a patch of this main (NX_PREPARE_SPEEDFIX)");
+        return text;
+    }
     auto it = rc::acnh_data().find("speedfix-3.0.3.pchtxt");
     return it == rc::acnh_data().end() ? "" : it->second;
 }

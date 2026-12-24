@@ -367,6 +367,9 @@ void vblanks_measured_again() {
         }
         EXPECT(known && vblanks_per_tick(m.period()) == 2);
     }
+    // Ticks of 120 Hz (video.frame_rate = 120): each vblank of a 120 Hz display, every 2nd of a 240 Hz one
+    for (auto [hz, k] : {std::pair{60.0, 0}, {119.88, 1}, {120.0, 1}, {144.0, 0}, {165.0, 0}, {239.76, 2}, {240.0, 2}})
+        EXPECT(vblanks_per_tick(1e9 / hz, 120) == k);
     {  // reported at 240 Hz but 60 a second, as with a variable refresh rate: not taken, unless it was so before
         Display d(60);
         EXPECT(measured(d, 240, 1e9 / 240, 0.2, period) == 0);

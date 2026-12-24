@@ -54,7 +54,7 @@ bool valid_id(const std::string& id) {
     return true;
 }
 
-bool is_managed(const std::string& id) { return id == "ptbr" || id == "speedfix60"; }  // bundled
+bool is_managed(const std::string& id) { return id == "ptbr" || id == "speedfix60" || id == "speedfix120"; }  // bundled
 
 // A fan translation of the game's texts that the player installs, not the package: config.cpp layers it only with its
 // game language (vi: Tiếng Việt, over the Dutch texts), whatever game.mods says. A pack whose folder has its name

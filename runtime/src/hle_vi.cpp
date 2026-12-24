@@ -19,15 +19,20 @@
 namespace nx {
 
 // NX_DISPLAY_HZ=<hz> (30..360; study fps-unlock-1710): the host vsync event and the present unit run at <hz> instead of
-// 60. Experimental: Wonder's logic steps one 1/60 s unit per present interval, so above 60 the game runs fast.
-uint64_t display_period_ns() {
-    static const uint64_t p = [] {
+// 60. Experimental: Wonder's logic steps one 1/60 s unit per present interval, so above 60 the game runs fast. ACNH's
+// 120 fps (video.frame_rate = 120, config.cpp) sets it, with a SpeedFix made for 120 updates a second.
+int display_tick_hz() {
+    static const int tick = [] {
         const char* e = std::getenv("NX_DISPLAY_HZ");
-        int hz = e ? std::atoi(e) : 0;
-        if (hz < 30 || hz > 360) return uint64_t(16'666'667);
+        const int hz = e ? std::atoi(e) : 0;
+        if (hz < 30 || hz > 360) return 60;
         log("vi: display at %d Hz (NX_DISPLAY_HZ)", hz);
-        return uint64_t(1'000'000'000ull / uint64_t(hz));
+        return hz;
     }();
+    return tick;
+}
+uint64_t display_period_ns() {
+    static const uint64_t p = display_tick_hz() == 60 ? 16'666'667 : 1'000'000'000ull / uint64_t(display_tick_hz());
     return p;
 }
 
@@ -127,11 +132,13 @@ Vblanks first_vblanks() {
         if (!(t = plat::wait_vblank())) return v;
     v.vblank = t;
     v.period = double(t - t0) / 30.0;
-    v.per_tick = vblanks_per_tick(v.period);
+    v.per_tick = vblanks_per_tick(v.period, display_tick_hz());
     if (v.per_tick)
-        log("vi: vsync from the display's vblanks (%.2f Hz, %d per 60 Hz tick)", 1e9 / v.period, v.per_tick);
+        log("vi: vsync from the display's vblanks (%.2f Hz, %d per %d Hz tick)", 1e9 / v.period, v.per_tick,
+            display_tick_hz());
     else
-        log("vi: the display refreshes at %.2f Hz, not a multiple of 60: timed vsync", 1e9 / v.period);
+        log("vi: the display refreshes at %.2f Hz, not a multiple of %d: timed vsync", 1e9 / v.period,
+            display_tick_hz());
     return v;
 }
 
@@ -152,14 +159,16 @@ Vblanks vblanks_again(Vblanks before) {
             measure = VblankMeasure(plat::display_refresh_hz(), before.period);
             until = t + 10'000'000'000;
         } else if (measure.vblank(t)) {
-            v.vblank = t, v.period = measure.period(), v.per_tick = vblanks_per_tick(v.period);
+            v.vblank = t, v.period = measure.period(), v.per_tick = vblanks_per_tick(v.period, display_tick_hz());
             break;
         }
     }
     if (v.per_tick)
-        log("vi: vsync from the display's vblanks (%.2f Hz now, %d per 60 Hz tick)", 1e9 / v.period, v.per_tick);
+        log("vi: vsync from the display's vblanks (%.2f Hz now, %d per %d Hz tick)", 1e9 / v.period, v.per_tick,
+            display_tick_hz());
     else if (v.vblank)
-        log("vi: the display refreshes at %.2f Hz now, not a multiple of 60: timed vsync", 1e9 / v.period);
+        log("vi: the display refreshes at %.2f Hz now, not a multiple of %d: timed vsync", 1e9 / v.period,
+            display_tick_hz());
     else
         log("vi: no steady vblanks yet (%.2f Hz measured, %d Hz reported): timed vsync, measured again later",
             measure.period() > 0 ? 1e9 / measure.period() : 0.0, plat::display_refresh_hz());

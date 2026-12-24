@@ -538,7 +538,7 @@ void load_modules(const ModuleInfo* const* mods, size_t count, const std::string
     // The SpeedFix's files without its code (a game folder whose main was compiled without the patch): 60 presents a
     // second would run the game twice as fast, so it stays at 30 with its own parameters.
     if (nx_variant_on && !variants().count("main")) {
-        log("loader: frame rate 60 asked, but this game's code has no SpeedFix: 30 fps");
+        log("loader: frame rate 60 or 120 asked, but this game's code has no SpeedFix: 30 fps");
         nx_variant_on = false;
         put_env("NX_SPEEDFIX", "0");
         put_env("NX_PRESENT_INTERVAL", "2");
@@ -547,7 +547,7 @@ void load_modules(const ModuleInfo* const* mods, size_t count, const std::string
             for (size_t at = 0; at <= list.size();) {
                 size_t end = std::min(list.find(',', at), list.size());
                 std::string one = list.substr(at, end - at);
-                if (!one.empty() && one != "speedfix60") kept += (kept.empty() ? "" : ",") + one;
+                if (!one.empty() && one != "speedfix60" && one != "speedfix120") kept += (kept.empty() ? "" : ",") + one;
                 at = end + 1;
             }
             put_env("NX_MODS", kept);

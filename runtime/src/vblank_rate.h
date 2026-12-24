@@ -1,4 +1,4 @@
-// The display's vblanks as ticks of 60 Hz (hle_vi.cpp). No OS calls here: tests/pacing_test.cpp.
+// The display's vblanks as ticks of 60 Hz, or of 120 (video.frame_rate = 120; hle_vi.cpp). No OS calls here: tests/pacing_test.cpp.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -6,9 +6,9 @@
 
 namespace nx {
 
-// How many vblanks, `period` ns apart, make a 60 Hz tick: 1 to 4, or 0 when the display's rate is no multiple of 60 Hz.
-inline int vblanks_per_tick(double period) {
-    const double r = 16'666'667.0 / period;
+// How many vblanks, `period` ns apart, make a tick of `hz`: 1 to 4, or 0 when the display's rate is no multiple of it.
+inline int vblanks_per_tick(double period, int hz = 60) {
+    const double r = 1e9 / hz / period;
     const long k = std::lround(r);
     return k < 1 || k > 4 || std::fabs(r - double(k)) > 0.03 * double(k) ? 0 : int(k);
 }

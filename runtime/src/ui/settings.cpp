@@ -738,7 +738,7 @@ void page_game() {
             combo("game.clock_speed", "1",
                   {{"0", tr("game.clock_speed.stopped")}, {"1", tr("game.clock_speed.real")},
                    {"2", "2×"}, {"4", "4×"}, {"12", trf("game.clock_speed.day", "2 h")},
-                   {"24", trf("game.clock_speed.day", "1 h")}, {"60", "60×"}},
+                   {"24", trf("game.clock_speed.day", "1 h")}, {"60", "60×"}, {"curve", tr("game.clock_speed.curve")}},
                   w);
         });
         {
@@ -1263,7 +1263,7 @@ void page_video() {
     row("video.framerate", "video.framerate.desc", [&](float w) {
         // No choice yet: 30, as config.cpp applies.
         combo("video.frame_rate", "30",
-              {{"30", console("video.framerate.30")}, {"60", tr("video.framerate.60")}}, w);
+              {{"30", console("video.framerate.30")}, {"60", tr("video.framerate.60")}, {"120", "120 fps"}}, w);
     });
     // Anti-aliasing method stays essential; its quality knobs live under Advanced.
     const std::string temporal = config_get("video.temporal", "off"), aa = config_get("video.antialiasing", "off");

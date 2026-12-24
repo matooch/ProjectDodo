@@ -1,6 +1,6 @@
 // In-game clock: the host's time plus the time-travel offset (game.time_travel_* in config.ini, or NX_TIME_OFFSET
 // set before the game, which wins). With a custom time, game.clock_speed (2-60) makes it run that many times faster,
-// and 0 stops it.
+// 0 stops it, and "curve" makes a day last 20 minutes, 14 of them daytime (day_curve.h).
 #pragma once
 
 #include <cstdint>

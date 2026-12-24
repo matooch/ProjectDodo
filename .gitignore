@@ -33,3 +33,6 @@ refs/
 /build/
 .DS_Store
 /rust/target/
+
+# What modkit writes beside a mod it ran.
+.modkit

@@ -2,7 +2,7 @@
 -- still while the game is closed, in menus, conversations and while decorating, and shops never close.
 --
 -- For other features, require("./clock"): moment() and goTo(moment), dates in seconds as os.time's, nil and nothing while
--- the clock is the player's own; pause(name, on) holds it for as long as name has not let go; started(f).
+-- the clock is the player's own; pause(name, on) holds it for as long as name has not let go.
 local acnh = require("@acnh")
 local types = acnh.define({
     -- A facility is closed when the hour is not in [opens, closes), unless always is set (the reader is 0xfafca8)
@@ -11,6 +11,7 @@ local types = acnh.define({
         fields = { always = "0x0 u8", opens = "0x1 s8", closes = "0x2 s8" },
         functions = { copy = "0x3f04470 void(FacilityHours* to, FacilityHours* from, u64 size)" }, -- memcpy: the table is read-only
     },
+    GameClock = { functions = { update = "0x9818cc void(GameClock* clock)" } }, -- each frame: reads the console's clock into now
     FacilityHoursTable = { fields = { of = "0x0 FacilityHours[16]" } },
 })
 
@@ -103,6 +104,18 @@ function clock.setup(ctx)
     if data.moment and ctx.settings.clock_day then
         run(0, data.moment)
     end
+
+    -- The game asks for the time zone once, as it starts: an island that went from December to June would be an hour behind
+    types.GameClock.update:replace(function(original, self)
+        original(self)
+        if running then
+            local zone = math.round((game.clock() - self.deviceTime) / 900) * 900
+            if zone ~= self.zone and math.abs(zone) <= 14 * 3600 then
+                self.zone = zone
+                original(self)
+            end
+        end
+    end)
 
     game.onFrame(function()
         local shops = ctx.settings.clock_shops and ctx.active()

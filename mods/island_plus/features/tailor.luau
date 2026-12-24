@@ -22,8 +22,12 @@ local types = acnh.define({
 })
 local BOUGHT_COUNTER = 0x5621738
 
-local basket = {} -- { item, name, icon, price }
+local basket = {} -- { item = its 8 bytes, name, icon, price }, until bought or taken out; not saved
 local mine
+-- When the basket was asked for. It opens over the game once the player is out of the fitting room: a screen over a
+-- page like this one can get no buttons (the workbench's list of recipes, crafting.luau)
+local asked
+local WAIT = 60 -- seconds it is waited for
 
 local function total()
     local sum = 0
@@ -60,22 +64,24 @@ local function triedOn(sequence)
     return found
 end
 
-local function same(a, b)
-    return a.UniqueID == b.UniqueID and mem.read("u32", a._address + 4) == mem.read("u32", b._address + 4)
+-- An item kept as its 8 bytes, and made again where it is used: what the game or acnh.item gives is gone after the frame
+local function itemOf(bytes)
+    local item = types.SaveItemName.temp()
+    mem.write("u64", item._address, bytes)
+    return item
 end
 
 local function add(sequence)
     local added = 0
     for _, item in triedOn(sequence) do
+        local bytes = mem.read("u64", item._address)
         local there = false
         for _, entry in basket do
-            there = there or same(entry.item, item)
+            there = there or entry.item == bytes
         end
         local row = item:row()
         if not there and row and row.Price > 0 and #basket < MOST then
-            local copy = acnh.item(item.UniqueID)
-            mem.copy(copy._address, item._address, 8)
-            table.insert(basket, { item = copy, name = copy:name(), icon = copy:icon(), price = row.Price })
+            table.insert(basket, { item = bytes, name = item:name(), icon = item:icon(), price = row.Price })
             added += 1
         end
     end
@@ -99,7 +105,7 @@ local function buy()
     for i = #basket, 1, -1 do
         local entry = basket[i]
         -- pockets first, then the home's storage, as the fitting room does; paid only for what arrived
-        if me:give(entry.item, 1) == 1 or me:store(entry.item, 1) == 1 then
+        if me:give(itemOf(entry.item), 1) == 1 or me:store(itemOf(entry.item), 1) == 1 then
             paid += entry.price
             bought += 1
             table.remove(basket, i)
@@ -107,8 +113,6 @@ local function buy()
     end
     if bought > 0 then
         me:addBells(-paid)
-        local player = mem.temp(1)
-        mem.write("u8", player, me.index)
         types.Wallet.countBought(me.index, game.base + BOUGHT_COUNTER, bought)
     end
     screen.toast(
@@ -118,6 +122,17 @@ local function buy()
         4
     )
     mine:rebuild()
+end
+
+local function openWhenFree()
+    if not asked or mine.isOpen then
+        return
+    end
+    if os.clock() - asked > WAIT then
+        asked = nil
+        return
+    end
+    mine:open() -- gives up by itself while the player is busy, and is asked again
 end
 
 local function build(root)
@@ -162,7 +177,7 @@ end
 return {
     title = "Able Sisters",
     settings = {
-        { "tailor_basket", true, name = "Basket", info = "In the fitting room: buy several things at once" },
+        { "tailor_basket", true, name = "Basket", info = "Minus in the fitting room adds; Plus, then leave, to pay" },
     },
     setup = function(ctx)
         local function on()
@@ -171,9 +186,12 @@ return {
         mine = screen.new({
             keys = { x = { "Buy all", buy } },
             build = build,
+            onOpen = function()
+                asked = nil
+            end,
         })
+        game.onFrame(openWhenFree)
         ui.pages.ShopBuyTailorPage.onBuilt(function(page)
-            basket = {} -- each visit starts empty
             page:key("minus", function()
                 return if on() then "Add to basket" else ""
             end, function(sequence)
@@ -182,10 +200,10 @@ return {
                 end
             end)
             page:key("plus", function()
-                return if on() then `Basket ({#basket})` else ""
-            end, function(_, player)
+                return if on() then "Basket, then Back" else ""
+            end, function()
                 if on() then
-                    mine:open(page, player)
+                    asked = os.clock()
                 end
             end)
         end)

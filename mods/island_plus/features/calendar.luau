@@ -5,6 +5,7 @@ local tables = require("@acnh/tables")
 local clock = require("./clock")
 
 local types = acnh.define({
+    EventFlowActionState = { fields = { done = "0xb0 u32" } }, -- done = 1 ends an action
     GameClock = { functions = { update = "0x9818cc void(GameClock* clock)" } }, -- each frame: reads the console's clock into now
     -- The two dates the save has of its last day, and how long ago they were
     DayChange = { fields = { daysB = "0x8 s64", lastB = "0x20 CalendarTime" } },
@@ -27,6 +28,7 @@ local calendar = {
     settings = {
         { "calendar_year", true, name = "A year of 20 days", info = "With the four holidays. Needs days of 20 minutes" },
         { "calendar_birthdays", true, name = "Birthdays on played days", info = "A villager's on the nearest one; yours is played" },
+        { "calendar_quiet", true, name = "Quiet mornings", info = "The announcement says nothing, except on the four holidays" },
     },
 }
 
@@ -250,6 +252,21 @@ function calendar.setup(ctx)
                 change[days] = 1
                 setDate(change[field], today - DAY)
             end
+        end
+    end)
+
+    -- The morning announcement stays, as it gives the day's letters and counts what was built, but nobody speaks
+    acnh.actions.OpenMessageWindow.start:replace(function(original, action, place)
+        local day = os.date("!*t", data.day or 0)
+        if
+            ctx.settings.calendar_quiet
+            and isOn()
+            and not HOLIDAYS[`{day.month}/{day.day}`]
+            and string.find(action:get("MessageID"), "TalkSNpc/PublicAnnouncement/", 1, true) == 1
+        then
+            types.EventFlowActionState(action._address).done = 1
+        else
+            original(action, place)
         end
     end)
 

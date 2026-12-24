@@ -1,9 +1,0 @@
-heading		Island Plus		0
-toggle	force_start	Start now	Does not wait for the island's second day	0
-heading		Time		0
-toggle	clock_day	A day in 20 minutes	14 of them daytime. Off: the clock you chose in Game	1
-toggle	clock_pause	Time waits for you	In menus, conversations and while decorating	1
-toggle	clock_shops	Shops never close	Nook's Cranny and the Able Sisters	1
-heading		Calendar		0
-toggle	calendar_year	A year of 20 days	With the four holidays. Needs days of 20 minutes	1
-toggle	calendar_birthdays	Birthdays on played days	A villager's on the nearest one; yours is played	1

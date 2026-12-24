@@ -12,6 +12,7 @@ local types = acnh.types
 local FIRST_BUNCH, BUNCH, BUNCHES = 2632, 10, 10
 local SPOIL = 0x2d -- in DayChange: set when a new week began, and only the turnips' rot reads it
 local EMPTY = 0xfffe
+local WALLET, SAVINGS_MAX = 99999, 999999999
 
 local function commas(n)
     local text = tostring(math.floor(n))
@@ -115,21 +116,29 @@ return {
         end
 
         local function sellAll()
-            local me, price, count = acnh.me(), sellPrice(), 0
+            local me, price, count, slots = acnh.me(), sellPrice(), 0, {}
             for _, item in me:pockets() do
                 local here = turnipsIn(item)
                 if here > 0 then
-                    mem.write("u64", item._address, EMPTY)
+                    table.insert(slots, item)
                     count += here
                 end
             end
-            if count > 0 then
-                local total = count * price
-                -- the wallet as far as it goes without money bags, the rest into the savings
-                local inWallet = me:addBells(math.max(math.min(total, 99999 - me:bells()), 0))
-                me:addSavings(total - inWallet)
-                screen.toast(`{count} turnips sold for {commas(total)} bells`, 3)
+            if count == 0 then
+                return
             end
+            local total = count * price
+            -- the wallet as far as it goes without money bags, the rest into the savings
+            local first = math.max(math.min(total, WALLET - me:bells()), 0)
+            if total - first > SAVINGS_MAX - me:savings() then
+                screen.toast("Not sold: the savings have no room for the money", 3)
+                return
+            end
+            for _, item in slots do
+                mem.write("u64", item._address, EMPTY)
+            end
+            me:addSavings(total - me:addBells(first))
+            screen.toast(`{count} turnips sold for {commas(total)} bells`, 3)
         end
 
         phone.app({

@@ -220,6 +220,35 @@ function edit.diff(ground, catalog, pieces, map, after, touched)
     return changes
 end
 
+local ROOM = 80 -- as many cells one has to be able to walk to, unless it was less before
+
+-- How many cells one can walk to from a cell, up to a number: on the same level, not over water
+local function reach(ground, map, from, most)
+    local width, height, seen, queue, count = ground.width, ground.height, { [from] = true }, { from }, 0
+    while #queue > 0 and count < most do
+        local i = table.remove(queue)
+        count += 1
+        local x, z = (i - 1) % width, (i - 1) // width
+        for n, isThere in { [i - 1] = x > 0, [i + 1] = x < width - 1, [i - width] = z > 0, [i + width] = z < height - 1 } do
+            if isThere and not seen[n] and map[n] % 16 < WATER and map[n] % 8 == map[i] % 8 then
+                seen[n] = true
+                table.insert(queue, n)
+            end
+        end
+    end
+    return count
+end
+
+-- Whether a batch would shut somebody in, or a door: people are the cells they are on
+function edit.traps(ground, map, after, people)
+    for _, i in people do
+        if reach(ground, after, i, ROOM) < reach(ground, map, i, ROOM) then
+            return true
+        end
+    end
+    return false
+end
+
 -- ---- what to ask for ----
 
 local function each(selection, map, f)

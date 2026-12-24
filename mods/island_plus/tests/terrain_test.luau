@@ -98,6 +98,20 @@ do
     assert(after[1] == 0 and after[20 * W + 20] == 1)
 end
 
+-- Nobody is shut in: not by a cliff around them, nor by water
+do
+    local pieces, ground = island()
+    local person = 12 * W + 15
+    for x = 14, 16 do for z = 11, 13 do ground.fixed[z * W + x] = true end end
+    local map, s = tiles.read(catalog, pieces), select.new(W, H)
+    s:rect(5, 5, 25, 25, true)
+    for _, want in { edit.raise(s, map, 1), edit.water(s, map, true) } do
+        assert(edit.traps(ground, map, assert((edit.apply(ground, map, want))), { person }))
+    end
+    s:rect(15, 5, 25, 25, false)
+    assert(not edit.traps(ground, map, assert((edit.apply(ground, map, edit.raise(s, map, 1)))), { person }))
+end
+
 -- Water over an edge falls; on a corner it is left out
 do
     local pieces, ground = island()

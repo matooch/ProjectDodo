@@ -14,7 +14,6 @@
 --   room(kind)      free entries left of the 47, how many of BRIDGE or SLOPE stand (sites too)
 -- Call them from a hook or an onFrame function, not in an online session (ctx.active()).
 local acnh = require("@acnh")
-local screen = require("@acnh/screen")
 local types = acnh.define({
     -- One structure as the game passes it around
     StructureRow = {

@@ -1,5 +1,5 @@
--- Building without waiting for tomorrow (brief O2). A paid bridge or incline, a placed move and a demolition are carried
--- out as soon as the player is free, by the game's own overnight steps for that one entry; then the island is loaded
+-- Building without waiting for tomorrow (brief O2). A paid bridge or incline, a placed move, a demolition and a player's
+-- house (built, extended, another outside) are carried out as soon as the player is free, by the game's own overnight steps for that one entry; then the island is loaded
 -- again around the player, the same day, which makes the new models, ground and collision. With the order done, its
 -- "one at a time" flags are clear, so the next can follow at once.
 --
@@ -10,6 +10,7 @@
 --   finishAll()     all of them, and loads the island again: how many
 --   reload()        loads the island again where the player stands: false when it cannot now
 --   isFree()        whether the player just stands or walks on the island, with nothing else going on
+--   housesPending(), finishHouse(index)   the same for the players' houses, by the house's number, 0 to 7
 --   room(kind)      free entries left of the 47, how many of BRIDGE or SLOPE stand (sites too)
 -- Call them from a hook or an onFrame function, not in an online session (ctx.active()).
 local acnh = require("@acnh")
@@ -37,6 +38,9 @@ local types = acnh.define({
     },
     Construction = {
         functions = {
+            house = "0x26f41d0 void(SavePlayerHouse* house, DayChange* change, u32 index)", -- the night of one house
+            houseFlag = "0x263cd90 u32(u32 index, SafeString* key)",
+            forgetMove = "0xce3b04 void(ptr action, ptr place)", -- the StructureMoveSaveIndex action's run
             clearOrder = "0x29de1d4 void()", -- the bridge or incline order: its flags, donors and fund
             reenter = "0x2819700 bool(ptr player, vec3* position, ptr angle, StageFade* fade, ptr reason)",
         },
@@ -50,6 +54,9 @@ local REENTER_AT = 0x54c10d0 + 0xcc
 local COUNT = 47
 local BRIDGE, SLOPE = 0x1a, 0x1b
 local RESERVED, SITE, DOOMED = 1, 2, 4
+local HOUSES, LAST_LEVEL = 8, 8
+local REFORM = 1 -- in PlayerHouseFlag: another outside was ordered
+local FORGET = 2 -- the StructureMoveSaveIndex action's IndexType that forgets which structure moves, at 0xd8
 local NO_ANGLE = -0x80000000
 
 local construction = { BRIDGE = BRIDGE, SLOPE = SLOPE, COUNT = COUNT }
@@ -150,6 +157,15 @@ function construction.finish(index)
         local step = types.MoveStep.temp()
         step.vtable, step.island = game.base + MOVE_VTABLE, holder
         step:run(row)
+        -- What the morning does after a move
+        for _, resident in acnh.players() do
+            resident:setFlag("RcoMoveHouseReserved", 0)
+        end
+        acnh.setFlag("RcoMoveReservedKind", 0)
+        acnh.setFlag("RcoMoveReservedAnyone", 0)
+        local action = mem.temp(0xe0)
+        mem.write("s32", action + 0xd8, FORGET)
+        types.Construction.forgetMove(action, 0)
         return true
     end
     local built, change = types.StructureRow.temp(), types.DayChange.temp()
@@ -168,6 +184,48 @@ function construction.finish(index)
     end
     if one.doomed then
         acnh.setFlag("RcoDeleteBridgeSlopeReservedAnyone", 0)
+    end
+    return true
+end
+
+local function houseWaits(house, index)
+    if bit32.btest(house.PlayerHouseFlag, REFORM) then
+        return true
+    end
+    local level = house.HouseLevel.Enum
+    return level < LAST_LEVEL and types.Construction.houseFlag(index, `HouseOrder{level}`) ~= 0
+end
+
+local function houses()
+    local land = acnh.land()
+    return land and land.PlayerHouseList.HouseList
+end
+
+function construction.housesPending()
+    local list, found = houses(), {}
+    for index = 0, if list then HOUSES - 1 else -1 do
+        if houseWaits(list[index], index) then
+            table.insert(found, index)
+        end
+    end
+    return found
+end
+
+function construction.finishHouse(index)
+    local list = houses()
+    if not list or index < 0 or index >= HOUSES or not houseWaits(list[index], index) then
+        return false
+    end
+    local house, change = list[index], types.DayChange.temp()
+    change.days = 1
+    types.Construction.house(house, change, index)
+    for i = 0, 1 do
+        local number = house.PlayerList[i]
+        local resident = number >= 0 and acnh.resident(number)
+        if resident then
+            resident:setFlag("RcoOrderedHouseBuilt", 0)
+            resident:setFlag("RcoChangeHouseDesignReserved", 0)
+        end
     end
     return true
 end
@@ -206,6 +264,9 @@ function construction.finishAll()
             break
         end
         done += 1
+    end
+    for _, index in construction.housesPending() do
+        done += if construction.finishHouse(index) then 1 else 0
     end
     if done > 0 then
         construction.reload()

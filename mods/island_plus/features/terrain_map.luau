@@ -92,7 +92,7 @@ local function marks(self)
 end
 
 local MARK_COLORS = {
-    selected = { 255, 214, 64 }, box = { 255, 240, 170 }, put = { 120, 220, 255 }, blocked = { 235, 80, 70 }, brush = WHITE,
+    selected = { 250, 60, 170 }, box = { 255, 150, 210 }, put = { 120, 220, 255 }, blocked = { 235, 80, 70 }, brush = WHITE,
 }
 
 local function paint(self)

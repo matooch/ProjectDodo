@@ -379,6 +379,8 @@ end
 -- Over the list of recipes a screen gets no buttons and is drawn under the cards: it opens over the game, as soon as the
 -- player is out of the list
 local WAIT = 60 -- seconds it is waited for
+local EVERY = 15 -- frames between two tries: each looks at all recipes and materials
+local frames = 0
 
 local function askOpen()
     if not state.job then
@@ -387,7 +389,8 @@ local function askOpen()
 end
 
 local function openWhenFree()
-    if not state.asked or mine.isOpen then
+    frames += 1
+    if not state.asked or mine.isOpen or frames % EVERY ~= 0 then
         return
     end
     if os.clock() - state.asked > WAIT then

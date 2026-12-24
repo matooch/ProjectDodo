@@ -13,6 +13,7 @@ local BUILD_SECONDS = 0.008 -- of each frame, while the list is made
 local MOST = 99
 
 local settings
+local closed = nil -- why the app does not sell now, or nil
 
 local category, search = 1, nil
 local shown = {} -- the entries of the category and search
@@ -69,16 +70,16 @@ local function colorName()
     local one = entry.variants[variant]
     if #entry.variants > 1 then
         local label = string.format("%03d_%s_%05d", one.group, entry.kind, one.id)
-        return message(`Outfit/GroupColor/STR_OutfitGroupColor_{entry.kind}`, label) or `Colour {variant}`
+        return message(`STR_OutfitGroupColor_{entry.kind}`, label) or `Colour {variant}`
     end
     local names = {}
     if entry.bodies > 1 then
-        local label = string.format("%s_%05d_%d", entry.kind, one.id, body)
-        table.insert(names, message("Remake/STR_Remake_BodyColor", label) or `Colour {body + 1}`)
+        local label = string.format("%s_%05d_%d", entry.kind, entry.named, body)
+        table.insert(names, message("STR_Remake_BodyColor", label) or `Colour {body + 1}`)
     end
     if entry.fabrics > 1 then
-        local label = string.format("%s_%05d_%d", entry.kind, one.id, fabric)
-        table.insert(names, message("Remake/STR_Remake_FabricColor", label) or `Pattern {fabric + 1}`)
+        local label = string.format("%s_%05d_%d", entry.kind, entry.named, fabric)
+        table.insert(names, message("STR_Remake_FabricColor", label) or `Pattern {fabric + 1}`)
     end
     return table.concat(names, ", ")
 end
@@ -163,6 +164,10 @@ app = screen.new({
     color = COLOR,
     build = function(root)
         root:rect({ width = 1920, height = 1080, color = PAPER })
+        if closed then -- always a screen: the phone waits for one
+            root:text(closed, { size = 44, color = INK, width = 1600 })
+            return
+        end
         root:text(function()
             if not index.done then
                 return `Opening the catalog... {math.floor(index.progress * 100)}%`
@@ -245,10 +250,14 @@ app = screen.new({
         end, function(value)
             count = value
         end, { min = 1, max = MOST, size = 32, width = 90 })
-        local turns = side:row({ gap = 12 })
+        local turns = side:row({ gap = 12, visible = function()
+            return picked ~= nil and (#picked.variants > 1 or picked.bodies > 1)
+        end })
         turns:button({ text = "Colour -", width = 250, height = 60, size = 28, onPress = function() turnColor(-1) end })
         turns:button({ text = "Colour +", width = 250, height = 60, size = 28, onPress = function() turnColor(1) end })
-        local patterns = side:row({ gap = 12 })
+        local patterns = side:row({ gap = 12, visible = function()
+            return picked ~= nil and picked.fabrics > 1
+        end })
         patterns:button({ text = "Pattern -", width = 250, height = 60, size = 28, onPress = function() turnPattern(-1) end })
         patterns:button({ text = "Pattern +", width = 250, height = 60, size = 28, onPress = function() turnPattern(1) end })
         buyButton = side:button({ text = "Buy", width = 512, height = 76, onPress = order })
@@ -268,7 +277,7 @@ app = screen.new({
         app:key("plus", "Buy", order)
     end,
     onUpdate = function()
-        if not index.done and index.step(BUILD_SECONDS) then
+        if not closed and not index.done and index.step(BUILD_SECONDS) then
             print(`island_plus: catalog: {#index.entries} entries`)
             show(app, grid)
         end
@@ -286,13 +295,11 @@ local function setup(ctx)
         name = "Catalog",
         icon = "Layout_MenuIcon_Bag",
         open = function(page)
-            if not settings.catalog_app then
-                screen.toast("The catalog is off in the settings")
-            elseif not ctx.active() then
-                screen.toast("The catalog opens on your island's second day")
-            else
-                app:open(page)
-            end
+            closed = if not settings.catalog_app
+                then "The catalog is off in the settings"
+                elseif not ctx.active() then "The catalog opens on your island's second day"
+                else nil
+            app:open(page)
         end,
     })
 end

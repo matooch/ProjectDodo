@@ -122,12 +122,16 @@ local function add(row)
         price = DEFAULT_PRICE
     end
     local turnips = tonumber(string.match(row.Label, "^Kabu_(%d+)$"))
+    if turnips then
+        name = `{turnips} {name}` -- the bundles have one name
+    end
     local entry = {
         name = name, lower = string.lower(name), category = category or OTHER, kind = kind, price = price,
         turnips = turnips,
         variants = { { id = id, group = group, listed = listed } },
         -- the bromides share a row of one of them: the number of colours is theirs too
         bodies = remake and remake.bodies or 1, fabrics = remake and remake.fabrics or 1,
+        named = remake and remake.item or id, -- the id its colours are named under
     }
     table.insert(index.entries, entry)
     if group then

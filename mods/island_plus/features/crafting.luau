@@ -1,4 +1,4 @@
--- Craft many at once, and several things in one go, from the workbench's list of recipes. The materials come from the
+-- Craft many at once, and several things in one go, asked for at the workbench's list of recipes. The materials come from the
 -- pockets, then the home's storage, as the game's own crafting takes them.
 local acnh = require("@acnh")
 local ui = require("@acnh/ui")
@@ -31,7 +31,7 @@ local function itemName(id)
     return item and item:name() or `item {id}`
 end
 
--- What can be taken from, by item: how many, and one of it (to say which)
+-- What can be taken from, by item: how many
 local function stock(me)
     local found = {}
     local function add(where, item, count)
@@ -42,7 +42,6 @@ local function stock(me)
             found[id] = of
         end
         of[where] += count
-        of[where .. "Item"] = of[where .. "Item"] or item
     end
     local function slot(where, item)
         if item.UniqueID == EMPTY or mem.read("u8", item._address + 3) ~= 0 then
@@ -100,7 +99,7 @@ local function recipes(me)
             local stacks = accessor:isStackable()
             table.insert(learned, {
                 id = row.UniqueID,
-                item = product,
+                product = product.UniqueID,
                 name = product:name(),
                 icon = product:icon(),
                 materials = materials,
@@ -116,7 +115,7 @@ local function recipes(me)
     return learned
 end
 
-local state = { recipes = {}, stock = {}, queue = {}, order = {}, job = nil, hidden = nil }
+local state = { recipes = {}, stock = {}, queue = {}, order = {}, job = nil, asked = nil }
 
 -- What the queue needs, by item, in the order it was asked for
 local function needs()
@@ -188,34 +187,21 @@ local function whyNot(me)
     return nil
 end
 
--- One of an item from where there is one; false when none could be taken
-local function takeOne(me, stockOf)
-    if stockOf.pockets > 0 and types.Pockets.takeOne(me.index, stockOf.pocketsItem) then
+-- One of an item from where there is one; false when none could be taken. The item is made here each time: what
+-- acnh.item gives is gone after the frame, and the game takes as many as the item it is given says
+local function takeOne(me, id, stockOf)
+    if stockOf.pockets > 0 and types.Pockets.takeOne(me.index, acnh.item(id)) then
         stockOf.pockets -= 1
         return true
-    elseif stockOf.storage > 0 and types.Storage.takeOne(me.index, stockOf.storageItem) then
+    elseif stockOf.storage > 0 and types.Storage.takeOne(me.index, acnh.item(id)) then
         stockOf.storage -= 1
         return true
     elseif stockOf.store > 0 then
-        types.MaterialStore.add(me.index, stockOf.storeItem, -1)
+        types.MaterialStore.add(me.index, acnh.item(id), -1)
         stockOf.store -= 1
         return true
     end
     return false
-end
-
--- A copy: the slot an item was seen in changes while it is taken from
-local function keepItems(found)
-    for _, of in found do
-        for _, where in { "pocketsItem", "storageItem", "storeItem" } do
-            if of[where] then
-                local copy = acnh.item(of[where].UniqueID)
-                mem.copy(copy._address, of[where]._address, 8)
-                of[where] = copy
-            end
-        end
-    end
-    return found
 end
 
 -- One craft. false with a reason when it could not be done: what was taken for it is given back
@@ -229,15 +215,15 @@ local function craft(me, recipe)
     for _, material in recipe.materials do
         for _ = 1, material.amount do
             local of = state.stock[material.id]
-            if not of or not takeOne(me, of) then
+            if not of or not takeOne(me, material.id, of) then
                 giveBack()
                 return false, `{itemName(material.id)} ran out.`
             end
             taken[material.id] = (taken[material.id] or 0) + 1
         end
     end
-    local got = me:give(recipe.item, recipe.made)
-    got += me:store(recipe.item, recipe.made - got)
+    local got = me:give(recipe.product, recipe.made)
+    got += me:store(recipe.product, recipe.made - got)
     if got < recipe.made then
         print(`island_plus: crafting: only {got} of {recipe.made} {recipe.name} found room`)
         return false, "There is no more room."
@@ -300,7 +286,6 @@ local function start()
     for _, recipe in state.order do
         sum += state.queue[recipe]
     end
-    keepItems(state.stock)
     state.job = { me = me, done = 0, total = sum }
 end
 
@@ -391,27 +376,35 @@ local function build(root)
     end, { size = 32, y = -210, width = 760, color = ink, room = 512 })
 end
 
-local function open(page, player)
-    if state.job then
+-- Over the list of recipes a screen gets no buttons and is drawn under the cards: it opens over the game, as soon as the
+-- player is out of the list
+local WAIT = 60 -- seconds it is waited for
+
+local function askOpen()
+    if not state.job then
+        state.asked = os.clock()
+    end
+end
+
+local function openWhenFree()
+    if not state.asked or mine.isOpen then
+        return
+    end
+    if os.clock() - state.asked > WAIT then
+        state.asked = nil
         return
     end
     local me = acnh.me()
     state.recipes = recipes(me)
     state.stock = stock(me)
     state.queue, state.order = {}, {}
-    -- the recipes' cards would be drawn over the screen
-    local root = page:root()
-    state.hidden = root and root:find("RootPane")
-    if state.hidden then
-        state.hidden.visible = false
-    end
-    mine:open(page, player)
+    mine:open() -- gives up by itself while the player is busy, and is asked again
 end
 
 return {
     title = "Crafting",
     settings = {
-        { "crafting_many", true, name = "Craft many at once", info = "Minus at a workbench's recipe list" },
+        { "crafting_many", true, name = "Craft many at once", info = "Minus at a workbench's recipe list, then leave the list" },
     },
     setup = function(ctx)
         local function on()
@@ -421,20 +414,18 @@ return {
             sounds = "MenuRecipe",
             keys = { x = { "Make all", start } },
             build = build,
-            onClose = function()
-                if state.hidden then
-                    state.hidden.visible = true
-                    state.hidden = nil
-                end
+            onOpen = function()
+                state.asked = nil
             end,
         })
         game.onFrame(work)
+        game.onFrame(openWhenFree)
         ui.pages.WorkCraftListPage.onBuilt(function(page)
             page:key("minus", function()
-                return if on() then "Craft many" else ""
-            end, function(sequence, player)
+                return if on() then "Craft many, then Back" else ""
+            end, function()
                 if on() then
-                    open(page, player)
+                    askOpen()
                 end
             end)
         end)

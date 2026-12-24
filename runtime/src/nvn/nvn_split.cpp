@@ -5,8 +5,8 @@
 //
 // - CameraBase::apply (main+7a8414, x0 = the camera): what the game's camera decided (position +0x290, target +0x2a8)
 //   goes from here to everything that draws: the view's matrix, its frustum, the curved world's centre (the target's
-//   z), the listener. Its frame's view is chosen here: for the second player those six floats are replaced while it
-//   runs, and put back.
+//   z), the listener. Its frame's view is chosen here: for the second player those six floats are replaced until the
+//   camera is updated next (main+7c1a70, +7c7c30), as much else reads them there.
 // - PlayerActorMgr's check of who is off screen (main+2256ad0): it counts up PlayerActor+0x1f34 while a second player is
 //   out of the picture and warps them to the main one at 60 (mSharePlaySubWarpTimer). The count is kept at 0.
 #include "nvn_split.h"
@@ -29,7 +29,7 @@ using namespace nx::vk;
 
 namespace {
 
-constexpr uint64_t kApply = 0x7a8414, kOffScreen = 0x2256ad0;
+constexpr uint64_t kApply = 0x7a8414, kUpdate = 0x7c1a70, kUpdateLate = 0x7c7c30, kOffScreen = 0x2256ad0;
 constexpr uint64_t kActorMgr = 0x4ab27c0, kPlayers = 0x4ab4718, kMainPlayer = 0x4ab39b0;  // GOT entries of globals
 
 struct Vec {
@@ -94,7 +94,8 @@ struct Follow {
 } g_follow;
 
 // Whether there are two views now, and the second one's camera. The game's own camera is `pos`, `at`.
-bool second_camera(uint64_t camera, Vec pos, Vec at, Vec& out_pos, Vec& out_at) {
+// `advance`: the first time in a frame.
+bool second_camera(uint64_t camera, Vec pos, Vec at, bool advance, Vec& out_pos, Vec& out_at) {
     const int32_t state = get_at<int32_t>(camera + 0x408 + 8);  // CameraGame's state: 0 outdoors, 24 fishing
     const uint64_t first = player_actor(main_player());
     if (!first || (state != 0 && state != 24)) return g_apart = false, g_follow.has = false;
@@ -113,10 +114,14 @@ bool second_camera(uint64_t camera, Vec pos, Vec at, Vec& out_pos, Vec& out_at) 
         return g_apart = false, g_follow.has = false;
 
     // The camera's own shape is taken over while it is the walking one's; its lead while the main player stands.
+    if (!g_follow.has) g_follow = {true, two + (at - one), pos - at, at - one, one};
+    if (!advance) {
+        out_at = g_follow.at, out_pos = g_follow.at + g_follow.zoom;
+        return g_apart = true;
+    }
     const Vec moved = one - g_follow.main_was;
     g_follow.main_was = one;
     const bool still = std::abs(moved.x) + std::abs(moved.z) < 0.01f;
-    if (!g_follow.has) g_follow = {true, two + (at - one), pos - at, at - one, one};
     if (state == 0) g_follow.zoom = pos - at;
     if (still && state == 0) g_follow.lead = g_follow.lead + ((at - one) - g_follow.lead) * 0.1f;
     const Vec to = two + g_follow.lead;
@@ -131,6 +136,20 @@ bool second_camera(uint64_t camera, Vec pos, Vec at, Vec& out_pos, Vec& out_at) 
 bool tracing() {
     static const bool on = std::getenv("NX_SPLIT_TRACE") != nullptr;
     return on;
+}
+
+// The second view's values stay in the camera until it is updated next: much of the game asks the camera itself what is
+// near enough to be there (main+11fded8 and others read its target).
+struct Lent {
+    uint64_t camera = 0;
+    Vec pos, at, use_pos, use_at;
+} g_lent;
+bool same(Vec a, Vec b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
+void give_back(uint64_t camera) {
+    if (!g_lent.camera || g_lent.camera != camera) return;
+    if (same(ld<Vec>(camera + 0x290), g_lent.use_pos)) st(camera + 0x290, g_lent.pos);
+    if (same(ld<Vec>(camera + 0x2a8), g_lent.use_at)) st(camera + 0x2a8, g_lent.at);
+    g_lent.camera = 0;
 }
 
 // main+7a8414: CameraBase::apply(this = x0, bool). Twice a frame for the game's camera.
@@ -148,22 +167,28 @@ void apply_camera(CPU& c, uint64_t address, Fn original, int) {
     }
     if (vtable != game_camera_vtable && vtable != game_camera_vtable - 0x10) return call_past_detour(c, address, original);
 
+    give_back(camera);  // the second of the frame's two calls
     const Vec pos = ld<Vec>(camera + 0x290), at = ld<Vec>(camera + 0x2a8);
-    static Vec use_pos, use_at;
-    static bool two = false;
-    if (g_camera_frame != g_frame_no) {  // decided once a frame
-        g_camera_frame = g_frame_no;
-        two = second_camera(camera, pos, at, use_pos, use_at);
-        g_marks[g_frame_no % 8] = {two, uint8_t(g_frame_no & 1)};
-        if (tracing() && g_frame_no % 120 < 2)
-            log("split: frame %llu %s at %.1f %.1f %.1f pos %.1f %.1f %.1f, second at %.1f %.1f %.1f",
-                (unsigned long long)g_frame_no, two ? "two views" : "one", double(at.x), double(at.y), double(at.z),
-                double(pos.x), double(pos.y), double(pos.z), double(use_at.x), double(use_at.y), double(use_at.z));
+    Vec use_pos, use_at;
+    const bool first = g_camera_frame != g_frame_no;
+    g_camera_frame = g_frame_no;
+    const bool two = second_camera(camera, pos, at, first, use_pos, use_at);
+    g_marks[g_frame_no % 8] = {two, uint8_t(g_frame_no & 1)};
+    if (tracing() && first && g_frame_no % 1200 < 2)
+        log("split: frame %llu %s at %.1f %.1f %.1f pos %.1f %.1f %.1f, second at %.1f %.1f %.1f",
+            (unsigned long long)g_frame_no, two ? "two views" : "one", double(at.x), double(at.y), double(at.z),
+            double(pos.x), double(pos.y), double(pos.z), double(use_at.x), double(use_at.y), double(use_at.z));
+    if (two && (g_frame_no & 1)) {
+        g_lent = {camera, pos, at, use_pos, use_at};
+        st(camera + 0x290, use_pos), st(camera + 0x2a8, use_at);
     }
-    if (!two || !(g_frame_no & 1)) return call_past_detour(c, address, original);
-    st(camera + 0x290, use_pos), st(camera + 0x2a8, use_at);
     call_past_detour(c, address, original);
-    st(camera + 0x290, pos), st(camera + 0x2a8, at);
+}
+
+// main+7c1a70 and main+7c7c30, the game's camera's two updates of a frame: it goes on from its own values.
+void update_camera(CPU& c, uint64_t address, Fn original, int) {
+    give_back(c.x[0]);
+    call_past_detour(c, address, original);
 }
 
 // main+2256ad0, each frame: nobody is counted as out of the picture, except where there is one picture only.
@@ -187,7 +212,9 @@ bool install() {
         log("split: main is not 3.0.3's: no split screen");
         return false;
     }
-    const bool ok = set_detour(kModuleBase + kApply, apply_camera, 0) && set_detour(kModuleBase + kOffScreen, off_screen, 0);
+    const bool ok = set_detour(kModuleBase + kApply, apply_camera, 0) &&
+                    set_detour(kModuleBase + kUpdate, update_camera, 0) &&
+                    set_detour(kModuleBase + kUpdateLate, update_camera, 0) && set_detour(kModuleBase + kOffScreen, off_screen, 0);
     log("split: split screen %s", ok ? "on" : "could not hook the game");
     return ok;
 }

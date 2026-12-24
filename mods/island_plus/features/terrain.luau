@@ -217,6 +217,6 @@ return {
             end
         end)
 
-        phone.app({ name = "Terrain", color = { 96, 160, 90 }, open = start })
+        phone.app({ name = "Terrain", icon = "Layout_MenuIcon_Scoop", open = start })
     end,
 }

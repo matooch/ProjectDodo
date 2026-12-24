@@ -318,6 +318,6 @@ return {
             end
         end)
 
-        phone.app({ name = "Decorating", color = { 200, 110, 80 }, open = start })
+        phone.app({ name = "Decorating", icon = "Layout_MenuIcon_DIYRecipeFtr", open = start })
     end,
 }

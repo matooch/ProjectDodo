@@ -53,3 +53,8 @@ for other parts of the save that keep such notes too.
   even, dry and free. A group is put down as a whole or not at all.
 - `decorating_game.luau` takes and puts things with the game's functions: the item layers' `put` and `clear`, the furniture manager's
   `remove`, `Storage.put`. To undo a storing it empties the storage's slots with the function the storage's page uses (0x257c820).
+- Nothing can be put on the beach: the field's flags are the same there as in the sea. What lies there can be taken.
+- Nor within 3 cells of a home's middle, 4 of another building's, on the plaza, or where a person stands. Mailboxes stay.
+- Plants, trees and stones only move when that is on (in the menu or the settings). They are never copied nor stored.
+- Copies of furniture cost nothing; the setting "Copy furniture" turns copying off.
+- A direction is the two low bits of the item's third byte: 0 south, 1 east, 2 north, 3 west.

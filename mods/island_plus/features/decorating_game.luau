@@ -56,7 +56,7 @@ local function kindOf(first, second)
     local ok, name = pcall(function()
         return itemOf(first, second):name()
     end)
-    kind.name = if ok and name ~= "" and kind.sort ~= "nature" then name else "Something that grows or stands here"
+    kind.name = if ok and name ~= "" and kind.sort ~= "nature" then name else "A plant or a stone"
     kinds[id] = kind
     return kind
 end

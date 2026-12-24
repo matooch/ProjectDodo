@@ -224,7 +224,19 @@ local function menu(title, entries)
 end
 map.menu = menu
 
+-- Nothing is about to be put down any more
+local function drop(self)
+    if self.placing then
+        if self.placing.cancel then
+            self.placing.cancel()
+        end
+        self.placing = nil
+        self:redraw()
+    end
+end
+
 function map.showHistory(self)
+    drop(self)
     local history, entries = self.options.history, {}
     if #history.steps == 0 then
         return screen.toast("Nothing was changed yet", 1.5)
@@ -243,6 +255,7 @@ function map.showHistory(self)
 end
 
 function map.actions(self)
+    drop(self)
     local entries = self.options.actions()
     table.insert(entries, { text = `Brush: {BRUSHES[self.brush]} across`, f = function()
         self.brush = self.brush % #BRUSHES + 1
@@ -277,10 +290,7 @@ end
 
 local function back(self)
     if self.placing then
-        if self.placing.cancel then
-            self.placing.cancel()
-        end
-        self.placing = nil
+        drop(self)
     elseif self.corner then
         self.corner = nil
     elseif self.selection.count > 0 then

@@ -21,9 +21,8 @@ local function deliver(me, present, taken)
     if present:isEmpty() then
         return nil
     end
-    local accessor = present:accessor()
-    local wanted = if accessor:isStackable() then accessor:quantity() else 1
-    local pockets, stored = buy.deliver(me, present, nil)
+    local wanted = buy.quantity(present)
+    local pockets, stored = buy.deliver(me, present, wanted)
     local got = pockets + stored
     if got == 0 then
         return nil -- no room: it comes by mail
@@ -33,6 +32,7 @@ local function deliver(me, present, taken)
     print(`island_plus: orders: item {present.UniqueID} x{got} of {wanted}, {pockets} to pockets, {stored} to storage`)
     -- a stack is put in whole or one by one, so what did not fit is left in the order
     if got < wanted then
+        local accessor = present:accessor()
         if accessor:setQuantity(wanted - got) then
             present.FreeParam = accessor.item.FreeParam
         end

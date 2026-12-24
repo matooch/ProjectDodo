@@ -9,6 +9,7 @@ local types = acnh.types
 local STAND_IN_PRICE = 888
 local DEFAULT_PRICE = 4980 -- for the few with no price (fake art): a real piece's
 local TURNIP_PRICE = 100
+local NOT_SEE = acnh.hash("NotSee") -- ItemCatalogType of what catalogs do not list
 
 local EXCLUDED = {}
 for kind in
@@ -103,7 +104,7 @@ local function add(row)
     local id = row.UniqueID
     local group = groups[row.ClothGroup]
     local grouped = group and byGroup[group]
-    local listed = row.ItemCatalogType ~= acnh.hash("NotSee")
+    local listed = row.ItemCatalogType ~= NOT_SEE
     if grouped and grouped.price == price then
         table.insert(grouped.variants, { id = id, group = group, listed = listed })
         return

@@ -6,13 +6,16 @@ local NO_ITEM = 0xfffe
 
 local buy = {}
 
+-- How many the item as it is stands for
+function buy.quantity(item)
+    local accessor = item:accessor()
+    return if accessor:isStackable() then accessor:quantity() else 1
+end
+
 -- `count` of the item: how many went to the pockets and how many to storage
 function buy.deliver(me, item, count)
     local pockets = me:give(item, count)
-    local stored = 0
-    if count == nil or pockets < count then
-        stored = me:store(item, count and count - pockets)
-    end
+    local stored = if pockets < count then me:store(item, count - pockets) else 0
     return pockets, stored
 end
 

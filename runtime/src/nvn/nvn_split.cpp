@@ -1,0 +1,273 @@
+// Split screen in one running game (video.split_screen = 1 / NX_SPLIT; off by default: no hook is made then). The game
+// has one camera, so its frames take turns: one is drawn for the main player, the next for the second one of a
+// couch co-op, and each present shows the newest picture of both, side by side. Each view gets half the frame rate.
+// What was found and measured: docs/island_plus/SPLIT_SCREEN.md. 3.0.3 only (checked by the hooked words).
+//
+// - CameraBase::apply (main+7a8414, x0 = the camera): what the game's camera decided (position +0x290, target +0x2a8)
+//   goes from here to everything that draws: the view's matrix, its frustum, the curved world's centre (the target's
+//   z), the listener. Its frame's view is chosen here: for the second player those six floats are replaced while it
+//   runs, and put back.
+// - PlayerActorMgr's check of who is off screen (main+2256ad0): it counts up PlayerActor+0x1f34 while a second player is
+//   out of the picture and warps them to the main one at 60 (mSharePlaySubWarpTimer). The count is kept at 0.
+#include "nvn_split.h"
+
+#include <atomic>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+
+#include <nx/runtime.h>
+
+#include "config.h"
+#include "kernel.h"
+#include "mods.h"
+#include "platform.h"
+
+namespace nx::nvn {
+
+using namespace nx::vk;
+
+namespace {
+
+constexpr uint64_t kApply = 0x7a8414, kOffScreen = 0x2256ad0;
+constexpr uint64_t kActorMgr = 0x4ab27c0, kPlayers = 0x4ab4718, kMainPlayer = 0x4ab39b0;  // GOT entries of globals
+
+struct Vec {
+    float x = 0, y = 0, z = 0;
+};
+Vec operator+(Vec a, Vec b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+Vec operator-(Vec a, Vec b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+Vec operator*(Vec a, float s) { return {a.x * s, a.y * s, a.z * s}; }
+
+template <class T>
+T get_at(uint64_t address) {
+    T v{};
+    if (address >= 0x1000 && vm_readable(address, sizeof v)) v = ld<T>(address);
+    return v;
+}
+uint64_t global(uint64_t got) { return get_at<uint64_t>(get_at<uint64_t>(kModuleBase + got)); }
+
+// The game's players by their place (0..7): the actor, 0 when there is none (as main+225754c finds them).
+uint64_t player_actor(int index) {
+    const uint64_t players = global(kPlayers), mgr = global(kActorMgr);
+    const uint32_t handle = players ? get_at<uint32_t>(players + 0xde8 + 4 * uint64_t(index)) : 0;
+    if (!handle || !mgr) return 0;
+    const uint64_t table = get_at<uint64_t>(get_at<uint64_t>(mgr + 0x1c0) + 8);
+    const uint64_t actor = table ? get_at<uint64_t>(table + ((handle >> 17) & 0x7ff8)) : 0;
+    return actor && !(get_at<uint32_t>(actor + 0x248) & 2) && get_at<uint32_t>(actor + 0x230) == handle ? actor : 0;
+}
+int main_player() {
+    const uint64_t p = global(kMainPlayer);
+    const int index = p && get_at<uint32_t>(p + 0x15c) ? get_at<uint8_t>(p + 0x158) : 0;
+    return index < 8 ? index : 0;
+}
+Vec position_of(uint64_t actor) { return get_at<Vec>(get_at<uint64_t>(actor + 0x68) + 0x278); }
+
+// ---- the frames (game thread) --------------------------------------------------------------------------------------
+uint64_t g_frame_no = 0;   // presents so far: the frame the game works on now
+SplitMark g_marks[8];      // by frame
+bool g_apart = false;      // two pictures now
+uint64_t g_camera_frame = ~0ull;
+
+// Which present shows a camera: the game draws a frame while it already works on the next.
+int lag() {
+    static const int n = std::getenv("NX_SPLIT_LAG") ? std::atoi(std::getenv("NX_SPLIT_LAG")) : 1;
+    return n;
+}
+// NX_SPLIT_TEST="x,z": without a second player, the second view looks at a place that far from the main one.
+bool test_offset(Vec& out) {
+    static const Vec v = [] {
+        Vec o;
+        if (const char* e = std::getenv("NX_SPLIT_TEST")) std::sscanf(e, "%f,%f", &o.x, &o.z);
+        return o;
+    }();
+    out = v;
+    return v.x != 0 || v.z != 0;
+}
+float distance_setting(const char* key, float fallback) { return config_get_float(key, fallback); }
+
+// The second view, following its player: what the game's camera is to the main player, taken over.
+struct Follow {
+    bool has = false;
+    Vec at, zoom, lead;  // zoom: position - target; lead: target - player, both of the main view
+    Vec main_was;
+} g_follow;
+
+// Whether there are two views now, and the second one's camera. The game's own camera is `pos`, `at`.
+bool second_camera(uint64_t camera, Vec pos, Vec at, Vec& out_pos, Vec& out_at) {
+    const int32_t state = get_at<int32_t>(camera + 0x408 + 8);  // CameraGame's state: 0 outdoors, 24 fishing
+    const uint64_t first = player_actor(main_player());
+    if (!first || (state != 0 && state != 24)) return g_apart = false, g_follow.has = false;
+    const Vec one = position_of(first);
+    Vec two, offset;
+    uint64_t second = 0;
+    for (int i = 0; i < 8 && !second; i++)
+        if (i != main_player()) second = player_actor(i);
+    if (second) two = position_of(second);
+    else if (test_offset(offset)) two = one + offset;
+    else return g_apart = false, g_follow.has = false;
+
+    const Vec d = two - one;
+    const float away = std::sqrt(d.x * d.x + d.z * d.z);
+    if (g_apart ? away < distance_setting("video.split_join", 70) : away <= distance_setting("video.split_apart", 95))
+        return g_apart = false, g_follow.has = false;
+
+    // The camera's own shape is taken over while it is the walking one's; its lead while the main player stands.
+    const Vec moved = one - g_follow.main_was;
+    g_follow.main_was = one;
+    const bool still = std::abs(moved.x) + std::abs(moved.z) < 0.01f;
+    if (!g_follow.has) g_follow = {true, two + (at - one), pos - at, at - one, one};
+    if (state == 0) g_follow.zoom = pos - at;
+    if (still && state == 0) g_follow.lead = g_follow.lead + ((at - one) - g_follow.lead) * 0.1f;
+    const Vec to = two + g_follow.lead;
+    const Vec gap = to - g_follow.at;
+    // As fast as the game's own at 30 frames a second; a jump (a warp) at once
+    const float step = std::sqrt(gap.x * gap.x + gap.z * gap.z) > 100 ? 1.0f : 1 - std::pow(0.8f, 30.0f / 60.0f);
+    g_follow.at = g_follow.at + gap * step;
+    out_at = g_follow.at, out_pos = g_follow.at + g_follow.zoom;
+    return g_apart = true;
+}
+
+bool tracing() {
+    static const bool on = std::getenv("NX_SPLIT_TRACE") != nullptr;
+    return on;
+}
+
+// main+7a8414: CameraBase::apply(this = x0, bool). Twice a frame for the game's camera.
+void apply_camera(CPU& c, uint64_t address, Fn original, int) {
+    const uint64_t camera = c.x[0];
+    static uint64_t game_camera_vtable = kModuleBase + 0x4820860 + 0x10;
+    const uint64_t vtable = get_at<uint64_t>(camera);
+    if (tracing()) {
+        static int n = 0;
+        if (n < 12 || n % 1200 == 0)
+            log("split: apply camera %llx vtable main+%llx state %d frame %llu lr %s", (unsigned long long)camera,
+                (unsigned long long)(vtable - kModuleBase), get_at<int32_t>(camera + 0x410),
+                (unsigned long long)g_frame_no, describe(c.x[30]).c_str());
+        n++;
+    }
+    if (vtable != game_camera_vtable && vtable != game_camera_vtable - 0x10) return call_past_detour(c, address, original);
+
+    const Vec pos = ld<Vec>(camera + 0x290), at = ld<Vec>(camera + 0x2a8);
+    static Vec use_pos, use_at;
+    static bool two = false;
+    if (g_camera_frame != g_frame_no) {  // decided once a frame
+        g_camera_frame = g_frame_no;
+        two = second_camera(camera, pos, at, use_pos, use_at);
+        g_marks[g_frame_no % 8] = {two, uint8_t(g_frame_no & 1)};
+        if (tracing() && g_frame_no % 120 < 2)
+            log("split: frame %llu %s at %.1f %.1f %.1f pos %.1f %.1f %.1f, second at %.1f %.1f %.1f",
+                (unsigned long long)g_frame_no, two ? "two views" : "one", double(at.x), double(at.y), double(at.z),
+                double(pos.x), double(pos.y), double(pos.z), double(use_at.x), double(use_at.y), double(use_at.z));
+    }
+    if (!two || !(g_frame_no & 1)) return call_past_detour(c, address, original);
+    st(camera + 0x290, use_pos), st(camera + 0x2a8, use_at);
+    call_past_detour(c, address, original);
+    st(camera + 0x290, pos), st(camera + 0x2a8, at);
+}
+
+// main+2256ad0, each frame: nobody is counted as out of the picture, except where there is one picture only.
+void off_screen(CPU& c, uint64_t address, Fn original, int) {
+    if (get_at<uint64_t>(kModuleBase + kPlayers) && !std::getenv("NX_SPLIT_PULL"))
+        for (int i = 0; i < 8; i++)
+            if (const uint64_t actor = player_actor(i)) {
+                if (tracing() && ld<uint32_t>(actor + 0x1f34)) {
+                    static int n = 0;
+                    if (n++ < 20) log("split: player %d was off screen for %u frames", i, ld<uint32_t>(actor + 0x1f34));
+                }
+                st<uint32_t>(actor + 0x1f34, 0);
+            }
+    call_past_detour(c, address, original);
+}
+
+bool install() {
+    const char* e = std::getenv("NX_SPLIT");
+    if (e ? e[0] != '1' : !config_get_bool("video.split_screen", false)) return false;
+    if (get_at<uint32_t>(kModuleBase + kApply) != 0xd10443ff || get_at<uint32_t>(kModuleBase + kOffScreen) != 0xd10703ff) {
+        log("split: main is not 3.0.3's: no split screen");
+        return false;
+    }
+    const bool ok = set_detour(kModuleBase + kApply, apply_camera, 0) && set_detour(kModuleBase + kOffScreen, off_screen, 0);
+    log("split: split screen %s", ok ? "on" : "could not hook the game");
+    return ok;
+}
+bool on() {
+    static const bool v = install();  // at the first present: the game's modules are there
+    return v;
+}
+
+// ---- the picture (replay thread, under the GPU lock) -----------------------------------------------------------------
+GpuImage g_both;  // the newest picture of both views, side by side
+bool g_kept[2] = {};
+
+bool make_both(const GpuImage& src) {
+    VkDevice d = vk_device();
+    if (g_both.image) {
+        if (async_gpu()) frame_wait_all();
+        p_vkDeviceWaitIdle(d);
+        p_vkDestroyImage(d, g_both.image, nullptr);
+        p_vkFreeMemory(d, g_both.memory, nullptr);
+        g_both = {};
+    }
+    VkImageCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    ci.imageType = VK_IMAGE_TYPE_2D, ci.format = src.format, ci.extent = {src.width, src.height, 1};
+    ci.mipLevels = 1, ci.arrayLayers = 1, ci.samples = VK_SAMPLE_COUNT_1_BIT, ci.tiling = VK_IMAGE_TILING_OPTIMAL;
+    ci.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    if (p_vkCreateImage(d, &ci, nullptr, &g_both.image) != VK_SUCCESS) return false;
+    VkMemoryRequirements req{};
+    p_vkGetImageMemoryRequirements(d, g_both.image, &req);
+    VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    ai.allocationSize = req.size, ai.memoryTypeIndex = memory_type(req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    if (p_vkAllocateMemory(d, &ai, nullptr, &g_both.memory) != VK_SUCCESS) {
+        p_vkDestroyImage(d, g_both.image, nullptr);
+        g_both = {};
+        return false;
+    }
+    p_vkBindImageMemory(d, g_both.image, g_both.memory, 0);
+    g_both.format = src.format, g_both.width = src.width, g_both.height = src.height;
+    g_kept[0] = g_kept[1] = false;
+    return true;
+}
+
+void copy(VkCommandBuffer cb, GpuImage& from, GpuImage& to, int32_t from_x, int32_t to_x, uint32_t w) {
+    transition(cb, from, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    transition(cb, to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    VkImageCopy r{};
+    r.srcSubresource = r.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    r.srcOffset = {from_x, 0, 0}, r.dstOffset = {to_x, 0, 0}, r.extent = {w, from.height, 1};
+    p_vkCmdCopyImage(cb, from.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                     1, &r);
+}
+
+}  // namespace
+
+SplitMark split_present() {
+    if (!on()) return {};
+    const SplitMark m = g_frame_no >= uint64_t(lag()) ? g_marks[(g_frame_no - uint64_t(lag())) % 8] : SplitMark{};
+    g_marks[++g_frame_no % 8] = {};  // one picture, unless its camera says otherwise
+    return m;
+}
+
+bool split_marked(const SplitMark& m) {
+    if (!m.split) g_kept[0] = g_kept[1] = false;
+    return m.split;
+}
+
+void split_compose(VkCommandBuffer cb, GpuImage& src, const SplitMark& m) {
+    if (src.layout == VK_IMAGE_LAYOUT_UNDEFINED) return;
+    if ((g_both.width != src.width || g_both.height != src.height || g_both.format != src.format) && !make_both(src)) return;
+    const uint32_t half = src.width / 2, line = std::max(1u, src.width / 960);
+    if (!g_kept[0] && !g_kept[1]) {
+        transition(cb, g_both, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        VkClearColorValue black{{0, 0, 0, 1}};
+        VkImageSubresourceRange all{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        p_vkCmdClearColorImage(cb, g_both.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &all);
+        transition(cb, g_both, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);  // a barrier before the copy over it
+    }
+    // The middle of the view: as large as with one picture, half as wide
+    copy(cb, src, g_both, int32_t(half / 2 + (m.view ? line : 0)), m.view ? int32_t(half + line) : 0, half - line);
+    g_kept[m.view & 1] = true;
+    copy(cb, g_both, src, 0, 0, src.width);
+}
+
+}  // namespace nx::nvn

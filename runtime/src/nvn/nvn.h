@@ -480,7 +480,8 @@ void worker_wait(uint64_t serial);
 uint64_t worker_last();
 void worker_finish();
 // guest NVNtexture* of a window texture; crop: the part shown (x, y, w, h; w 0: all), scaled to the window.
-void gpu_present(uint64_t texture, const int32_t* crop = nullptr, int interval = 0);
+struct SplitMark;  // nvn_split.h
+void gpu_present(uint64_t texture, const int32_t* crop, int interval, const SplitMark& split);
 bool present_vsync_paced();  // nvn_vk.cpp: frames paced by the display's vsync (pace_present then only caps them)
 // The time a game frame paced by vsync may go on at: `now`, unless vsync lets frames come too fast (nvn_frame_cap.h).
 uint64_t vsync_frame_cap(uint64_t now, uint64_t asked);

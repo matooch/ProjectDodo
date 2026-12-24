@@ -26,6 +26,7 @@
 #endif
 
 #include "nvn.h"
+#include "nvn_split.h"
 #include "nvn_ultrawide.h"
 #include "nvn_vk.h"
 #include "platform.h"
@@ -624,6 +625,7 @@ void QueuePresentTexture(CPU& c) {
         if (cpu_from && cpu >= cpu_from) plat::thermal_main_work(int64_t(cpu - cpu_from));
         cpu_from = cpu;
     }
+    const SplitMark split = split_present();  // split screen: whose view this frame is (nvn_split.cpp)
     if (auto* w = get<Window>(c.x[1])) {
         plat::frame_period(int64_t(std::max(w->interval, 1)) * int64_t(tick_period_ns()));  // thermal.cpp, ADPF
         // At most two presents queued: the game runs at most two frames ahead of the replay.
@@ -636,7 +638,7 @@ void QueuePresentTexture(CPU& c) {
             uint64_t texture = w->textures[size_t(c.x[2])];
             std::array<int32_t, 4> crop{w->crop[0], w->crop[1], w->crop[2], w->crop[3]};
             const int interval = w->interval;
-            queued[next_slot] = worker_run([texture, crop, interval] { gpu_present(texture, crop.data(), interval); });
+            queued[next_slot] = worker_run([texture, crop, interval, split] { gpu_present(texture, crop.data(), interval, split); });
             next_slot ^= 1;
         }
         uint64_t p0 = plat::monotonic_ns();

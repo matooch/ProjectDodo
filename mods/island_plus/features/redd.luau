@@ -1,6 +1,7 @@
 -- Redd every day (brief S17, D18). On each new day his four artworks are filled again from what the museum lacks
--- (fakes stay, at least one genuine), and the sold marks and each player's purchase of the day are cleared. Not yet
--- seen to work, so off: bringing his ship (visitor 10 of the week's schedule), and only on days nobody else comes.
+-- (fakes stay, at least one genuine), the count left, the sold marks and each player's purchase of the day are reset.
+-- redd_visit is off: it brings Redd on foot, but talking to him has not been tried. His ship takes the week's one
+-- visitor slot (10 in SaveVisitorNpc), so it cannot stand beside another visitor.
 local acnh = require("@acnh")
 local tables = require("@acnh/tables")
 local money = require("./money")
@@ -12,8 +13,6 @@ local types = acnh.types
 local GENUINE = { [3647370773] = true, [1571818996] = true }
 local FAKE = { [2532068175] = true, [2638008067] = true }
 local ARTWORKS = 4 -- of SaveShopGallery's six; the other two are furniture, left as the game has them
-local REDD = 10 -- in SaveVisitorNpc: what the game's scheduler writes when it reserves him
-local NOBODY = 0
 local BOUGHT = { "FoxBuyTodayFlag", "FoxBuyArtTodayFlag" } -- of each player
 -- A slot nobody bought: its SavePlayerId is zero but this word, as a new island has it
 local NOBODY_AT, NOBODY_WORD = 0x18, 2
@@ -39,8 +38,8 @@ return {
     title = "Redd",
     settings = {
         { "redd_art", true, name = "New art every day", info = "Redd's four artworks change daily; one the museum lacks" },
-        { "redd_visit", false, name = "Redd comes (not tested)",
-            info = "His ship on days no other visitor comes. Not yet seen to work" },
+        { "redd_visit", false, name = "Redd walks the island (not tested)",
+            info = "Daily, beside the day's visitor, without his ship; buying from him is not tested" },
     },
     setup = function(ctx)
         -- The offer of a date of the game's: picked once, written each time
@@ -81,6 +80,7 @@ return {
             if not new then
                 return
             end
+            acnh.setFlag("FoxArtStockCount", ARTWORKS) -- artworks left, which his talk counts down
             for i = 0, 5 do
                 gallery.SoldOut[i] = false
                 local buyer = gallery.PlayerId[i]._address
@@ -119,15 +119,10 @@ return {
             end
         end)
 
+        -- Redd on foot beside the day's visitor: the flag his walking spawner reads. No ship: that is the visitor itself
         types.DayChange.apply:after(function(change)
-            if change.days <= 0 or not ctx.settings.redd_visit or not ctx.active() then
-                return
-            end
-            local land = acnh.land()
-            local today = land and land.VisitorNpc.VisitorNpc[date.weekday()]
-            if today and today.Enum == NOBODY then
-                today.Enum = REDD
-                print("island_plus: Redd is today's visitor")
+            if change.days > 0 and ctx.settings.redd_visit and ctx.active() then
+                acnh.setFlag("FoxPreVisitToday", 1)
             end
         end)
     end,

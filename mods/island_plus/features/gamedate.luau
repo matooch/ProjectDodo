@@ -17,9 +17,4 @@ function gamedate.today()
     return tonumber(os.date("!%Y%m%d", seconds()))
 end
 
--- Sunday is 0
-function gamedate.weekday()
-    return tonumber(os.date("!%w", seconds()))
-end
-
 return gamedate

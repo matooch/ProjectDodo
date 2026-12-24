@@ -17,15 +17,6 @@ local SPOIL = 0x2d -- in DayChange: set when a new week began, and only the turn
 local EMPTY = 0xfffe
 local WALLET, SAVINGS_MAX = 99999, 999999999
 
-local function commas(n)
-    local text = tostring(math.floor(n))
-    local done
-    repeat
-        text, done = string.gsub(text, "^(-?%d+)(%d%d%d)", "%1,%2")
-    until done == 0
-    return text
-end
-
 local function turnipsIn(item)
     local bunches = item.UniqueID - FIRST_BUNCH + 1
     return if bunches >= 1 and bunches <= BUNCHES then bunches * BUNCH else 0
@@ -124,7 +115,7 @@ return {
             local first, second = money.split(bought * data.buy, me:bells(), me:savings())
             me:addBells(-first)
             me:addSavings(-second)
-            screen.toast(`{bought} turnips for {commas(bought * data.buy)} bells`, 3)
+            screen.toast(`{bought} turnips for {money.commas(bought * data.buy)} bells`, 3)
         end
 
         local function sellAll()
@@ -150,7 +141,7 @@ return {
                 mem.write("u64", item._address, EMPTY)
             end
             me:addSavings(total - me:addBells(first))
-            screen.toast(`{count} turnips sold for {commas(total)} bells`, 3)
+            screen.toast(`{count} turnips sold for {money.commas(total)} bells`, 3)
         end
 
         phone.app({
@@ -173,7 +164,7 @@ return {
                 line(function() return `You hold {held()} turnips` end)
                 for _, turnips in { 10, 100, 500 } do
                     column:button({
-                        text = function() return `Buy {turnips} ({commas(turnips * prices().buy)})` end,
+                        text = function() return `Buy {turnips} ({money.commas(turnips * prices().buy)})` end,
                         onPress = function()
                             if on() then
                                 buy(turnips)

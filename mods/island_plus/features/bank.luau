@@ -8,15 +8,6 @@ local money = require("./money")
 
 local WALLET, SAVINGS_MAX = 99999, 999999999
 
-local function commas(n)
-    local text = tostring(math.floor(n))
-    local done
-    repeat
-        text, done = string.gsub(text, "^(-?%d+)(%d%d%d)", "%1,%2")
-    until done == 0
-    return text
-end
-
 -- Puts bells in the wallet and the savings: how many there was room for
 local function receive(me, amount)
     local inWallet = me:addBells(math.max(math.min(amount, WALLET - me:bells()), 0))
@@ -60,7 +51,7 @@ return {
             end
             data.starter = true
             local amount = receive(me, math.floor(ctx.settings.bank_starter))
-            screen.toast(`{commas(amount)} starter bells arrived`, 4)
+            screen.toast(`{money.commas(amount)} starter bells arrived`, 4)
         end
 
         ctx.islandSetup({
@@ -77,7 +68,7 @@ return {
             if paid > 0 then
                 data.owed = owed
                 receive(me, paid)
-                screen.toast(`Borrowed {commas(paid)} bells`, 3)
+                screen.toast(`Borrowed {money.commas(paid)} bells`, 3)
             end
         end
 
@@ -86,7 +77,7 @@ return {
             local taken, owed = money.repay(data.owed, me:bells() + me:savings(), amount)
             if taken > 0 and pay(me, taken) then
                 data.owed = owed
-                screen.toast(`Repaid {commas(taken)} bells`, 3)
+                screen.toast(`Repaid {money.commas(taken)} bells`, 3)
             end
         end
 
@@ -113,7 +104,7 @@ return {
                 end
                 local function line(name, amount)
                     column:text(function()
-                        return `{name}: {commas(amount())}`
+                        return `{name}: {money.commas(amount())}`
                     end, { size = 30 })
                 end
                 line("Wallet", function() return acnh.me():bells() end)
@@ -122,7 +113,7 @@ return {
                 line("Can borrow", function() return money.borrowable(ledger().owed) end)
                 column:button({ text = "Borrow (10% fee)", onPress = function()
                     ask("Borrow", money.borrowable(ledger().owed), function(amount)
-                        screen.confirm({ text = `Borrow {commas(amount)} and repay {commas(amount + money.fee(amount))}?` },
+                        screen.confirm({ text = `Borrow {money.commas(amount)} and repay {money.commas(amount + money.fee(amount))}?` },
                             function(yes)
                                 if yes then
                                     borrow(amount)

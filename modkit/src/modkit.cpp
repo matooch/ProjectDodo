@@ -772,6 +772,31 @@ int game_run(lua_State* L) {
     return !owner->off && run(s, L, lua_gettop(L) - 1, LUA_MULTRET, *owner) ? lua_gettop(L) : 0;
 }
 
+// game.clock(speed, time): the console's clock; returns its date as os.time does of one, nil when the host has none
+int game_clock(lua_State* L) {
+    mk_state* s = state(L);
+    std::string speed;
+    const char* wanted = nullptr;
+    if (lua_isboolean(L, 1) && !lua_toboolean(L, 1)) wanted = "";
+    else if (!lua_isnoneornil(L, 1)) {
+        speed = luaL_checkstring(L, 1);
+        const double number = lua_isnumber(L, 1) ? lua_tonumber(L, 1) : NAN;
+        if (speed != "curve" && !(number >= 0 && number <= 60 && number == std::floor(number)))
+            luaL_error(L, "a speed is 0 to 60, \"curve\" or false");
+        wanted = speed.c_str();
+    }
+    int64_t time = 0;
+    const bool goes = !lua_isnoneornil(L, 2);
+    if (goes) {
+        const double to = luaL_checknumber(L, 2);
+        if (!(std::fabs(to) < 1e11)) luaL_error(L, "not a date");
+        time = int64_t(std::floor(to));
+    }
+    if (!s->host.clock) return 0;
+    lua_pushnumber(L, double(s->host.clock(s->host.ctx, wanted, goes ? &time : nullptr)));
+    return 1;
+}
+
 // A scope is a table of what it has on each thread
 void push_scope_key(lua_State* L) { lua_pushlightuserdata(L, state(L)->current); }
 
@@ -1463,6 +1488,7 @@ lua_State* new_thread(lua_State* L, Load* load, const std::string& file) {
     add("keep", game_keep);
     add("isLoaded", game_is_loaded);
     add("run", game_run);
+    add("clock", game_clock);
     add("scope", game_scope);
     add("settings", game_settings);
     push_u64(T, s->host.base);

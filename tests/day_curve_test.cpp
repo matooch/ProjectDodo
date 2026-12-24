@@ -109,6 +109,33 @@ int64_t local(int hour, int minute, int second) {
 void wait(double seconds) { std::this_thread::sleep_for(std::chrono::duration<double>(seconds)); }
 void go_to(int64_t moment) { game_clock_set_offset(moment - game_clock_real_unix_seconds()); }
 
+// A mod's clock (game_clock_steer), from a settings' curve
+void steered() {
+    const int64_t date = local(4, 0, 0);
+    game_clock_steer("0", nullptr);
+    const std::string kept = config_get("game.clock_frozen_at", ""), offset = config_get("game.time_travel_offset", "");
+    game_clock_steer(nullptr, &date);
+    wait(1.2);
+    EXPECT(game_clock_unix_seconds() == date);  // held
+    game_clock_steer("curve", nullptr);
+    wait(2);  // a stopped clock's ticker comes each second
+    EXPECT(game_clock_unix_seconds() > date + 60);
+    game_clock_steer("1", &date);
+    wait(1.1);
+    EXPECT(std::llabs(game_clock_unix_seconds() - date - 1) <= 1);
+    game_clock_steer("curve", nullptr);  // from there
+    EXPECT(std::llabs(game_clock_unix_seconds() - date - 1) <= 40);
+    game_clock_save();
+    game_clock_apply_config();  // the settings do not reach it, nor it them
+    go_to(date + 3600);         // but the player's date does
+    EXPECT(std::llabs(game_clock_unix_seconds() - date - 3600) <= 40);
+    EXPECT(config_get("game.clock_frozen_at", "") == kept && config_get("game.time_travel_offset", "") == offset);
+    game_clock_release();
+    EXPECT(std::llabs(game_clock_unix_seconds() - std::strtoll(kept.c_str(), nullptr, 10)) <= 40);
+    wait(2);
+    EXPECT(game_clock_unix_seconds() > std::strtoll(kept.c_str(), nullptr, 10) + 20);
+}
+
 void ticking() {
     config_set("game.time_travel_enabled", "0");
     config_set("game.clock_speed", "curve");
@@ -157,6 +184,7 @@ void ticking() {
     EXPECT(std::llabs(config_get_int64("game.clock_frozen_at", 0) - game_clock_unix_seconds()) <= 40);
     EXPECT(game_clock_unix_seconds() > from);
     EXPECT(g_saves < 8);  // the file is not written at every tick
+    steered();
 }
 }  // namespace
 

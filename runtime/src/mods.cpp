@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -22,6 +23,7 @@
 #include <nx/runtime.h>
 
 #include "config.h"
+#include "game_clock.h"
 #include "platform.h"
 #include "save_storage.h"
 #include "ui/ui.h"
@@ -180,6 +182,35 @@ void host_save_data(void*, const char* mod, const char* text, size_t size) {
         log("mods: %s's game.data was not saved: %s", mod, why.c_str());
 }
 
+// A mod's date is the island's, in seconds as if it were UTC; the clock's moments are real ones
+int64_t host_clock(void*, const char* speed, const int64_t* time) {
+    if (speed && !*speed) {
+        game_clock_release();
+    } else if (time) {
+        std::tm tm{};
+        const time_t date = time_t(*time);
+#if defined(_WIN32)
+        gmtime_s(&tm, &date);
+#else
+        gmtime_r(&date, &tm);
+#endif
+        tm.tm_isdst = -1;
+        const int64_t moment = std::mktime(&tm);
+        game_clock_steer(speed, &moment);
+    } else if (speed) {
+        game_clock_steer(speed, nullptr);
+    }
+    const time_t now = time_t(game_clock_unix_seconds());
+    std::tm tm{};
+#if defined(_WIN32)
+    localtime_s(&tm, &now);
+    return _mkgmtime(&tm);
+#else
+    localtime_r(&now, &tm);
+    return timegm(&tm);
+#endif
+}
+
 std::string field(std::string text) {
     for (char& c : text)
         if (c == '\t' || c == '\n' || c == '\r') c = ' ';
@@ -301,6 +332,7 @@ void mods_load(const char* version, uint64_t base, const mk_lib* libs, size_t li
     host.save_setting = host_save_setting;
     host.load_data = host_load_data;
     host.save_data = host_save_data;
+    host.clock = host_clock;
     g_mods = mk_create(&host);
     for (const std::string& name : g_names) load_mod(name);
     std::thread(watch_files).detach();

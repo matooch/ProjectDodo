@@ -18,13 +18,14 @@ the game's own pages and lists, `graphics` the game's graphics settings:
 | `game.hook(address, signature, f)` | `f(original, ...)` instead of a game function, while the mod loads. When it fails the original runs |
 | `game.callback(signature, f)` | An address the game can call (a delegate, a vtable entry), while the mod loads |
 | `game.base`, `game.version` | Where main is, the game's version |
-| `game.api` | The version of what mods can use, this and the game's libraries (2). It goes up when one of them changes in a way a mod could notice |
+| `game.api` | The version of what mods can use, this and the game's libraries (3). It goes up when one of them changes in a way a mod could notice |
 | `mem.read(type, address)`, `mem.write(type, address, value)` | `u8` `s8` `u16` `s16` `u32` `s32` `u64` `s64` `f32` `f64` `bool` |
 | `mem.copy(to, from, size)` | |
 | `mem.string(address, max)`, `mem.utf16(address, units)`, `mem.setutf16(address, units, text)` | Text |
 | `mem.alloc(size)`, `mem.temp(size)` | Guest memory for arguments passed by pointer, zeroed: for as long as the game runs, or until the hook, callback or `onFrame` function that runs is done |
 | `game.run(f, ...)` | Runs a function as the mod's it is of: its errors are logged, its time is that mod's |
 | `game.scope()` | What holds while something runs, see below |
+| `game.clock(speed, time)` | The console's clock, see below |
 | `game.settings(list)` | What the player can change while it plays, see below |
 | `game.data` | The mod's own table, kept with the game's save, see below |
 | `overlay.window(title, f)`, `overlay.text(s)`, `overlay.button(label)`, `overlay.checkbox(label, on)`, `overlay.number(label, value, step)`, `overlay.integer(label, value)`, `overlay.input(label, text)`, `overlay.color(label, r, g, b, a)`, `overlay.section(label, f)` | A window, shown as long as it is called each frame; those with a value return what the user made it, and `f` runs while its section is open |
@@ -57,6 +58,16 @@ has the same table. The game saves on its own thread: while a mod's function wai
 
 ```lua
 game.data.visits = (game.data.visits or 0) + 1
+```
+
+`game.clock()` is the date of the console, which the game's own time follows, as `os.time` of it: `os.date("!*t",
+game.clock())`. `game.clock(speed)` steers it: 1 is real time, 2 to 60 that many times faster, 0 stops it and `"curve"` is a day
+in 20 minutes, most of it daytime. With a second value, a date of `os.time`, it goes there (`game.clock(nil, date)`: as fast as it was).
+The player's own time is what it was before once the mod says `game.clock(false)`, and when the game starts again: a mod
+keeps the date it needs in `game.data`. nil in a host that has no such clock.
+
+```lua
+game.clock("curve", os.time({ year = 2027, month = 4, day = 3, hour = 5 }))
 ```
 
 A signature is `result(arguments)`, a letter each: `p` address, `l` s64, `i` s32, `u` u32, `b` bool, `f` f32, `d` f64,

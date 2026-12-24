@@ -34,7 +34,8 @@ return {
         local function on()
             return ctx.settings.tickets_app and ctx.active()
         end
-        phone.app({
+        local app
+        app = {
             name = "Tickets",
             color = { 46, 134, 193 },
             page = function(column)
@@ -63,6 +64,14 @@ return {
                     end)
                 end })
             end,
-        })
+        }
+        phone.app(app)
+        -- the icon is the ticket's own, known once the game's tables are loaded
+        game.onFrame(function()
+            if not app.icon and types.BcsvMgr.instance() then
+                local ticket = require("@acnh/tables").ItemParam and acnh.item(TICKET)
+                app.icon = ticket and ticket:icon()
+            end
+        end)
     end,
 }

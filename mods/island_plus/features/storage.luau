@@ -1,22 +1,20 @@
 -- Put all away (brief S16): in storage (at home, the shed, wherever its page opens), one button moves everything in the
 -- pockets into it, tools staying. Inside your own home storage opens from anywhere, so this does too.
 local acnh = require("@acnh")
-local screen = require("@acnh/screen")
 local ui = require("@acnh/ui")
 
 local types = acnh.types
 
 local NO_ITEM = 0xfffe
-local BUTTON = "zr"
+local BUTTON = "minus" -- ZL and ZR also turn the categories
 
 local kinds -- ItemKind's rows by the hash of their Label
 
--- Whether the game lets it into storage (ItemKind's CanSetChest)
-local function storable(item)
+local function kindOf(item)
     local all = require("@acnh/tables").ItemKind
     local row = item:row()
     if not all or not row then
-        return false
+        return nil
     end
     if not kinds then
         kinds = {}
@@ -24,8 +22,7 @@ local function storable(item)
             kinds[acnh.hash(kind.Label)] = kind
         end
     end
-    local kind = kinds[row.ItemKind]
-    return kind ~= nil and kind.CanSetChest ~= 0
+    return kinds[row.ItemKind]
 end
 
 local function empty(slot)
@@ -40,11 +37,17 @@ local function putAway(player, keepTools)
     local moved, stayed = 0, 0
     for i = 0, types.Pockets.capacity(player) - 1 do
         local item = types.Pockets.item(player, i)
-        if not item or item:isEmpty() or (keepTools and item:accessor():toolKind() ~= 0) then
+        if not item or item:isEmpty() then
+            continue
+        end
+        -- of a wrapped item, its paper's row: a wrapped tool is a present and goes
+        local kind = kindOf(item)
+        if keepTools and kind and (kind.ToolCategory ~= 0 or kind.Label == "Umbrella") then
             continue
         end
         -- what is in the hands or worn stays. A slot is emptied only once its item is in storage
-        if types.Pockets.isEquipped(player, item, i) or not storable(item) or not types.Storage.put(player, item) then
+        if types.Pockets.isEquipped(player, item, i) or not kind or kind.CanSetChest == 0 -- the game's "may be stored"
+            or not types.Storage.put(player, item) then
             stayed += 1
         else
             empty(item)
@@ -57,7 +60,7 @@ end
 return {
     title = "Storage",
     settings = {
-        { "storage_putall", true, name = "Put all away", info = "A button (ZR) in storage: everything in the pockets goes in." },
+        { "storage_putall", true, name = "Put all away", info = "A button (Minus) in storage: everything in the pockets goes in." },
         { "storage_keeptools", true, name = "Keep tools", info = "Tools stay in the pockets." },
     },
     setup = function(ctx)
@@ -65,8 +68,13 @@ return {
             local function on(storage)
                 return ctx.settings.storage_putall and ctx.active() and types.House.isPlayersOwn(storage.player)
             end
+            -- a toast is not seen over this page: what happened is said on the button for a few seconds
+            local said, till = "", 0
             page:key(BUTTON, function(storage)
-                return if on(storage) then "Put all away" else nil
+                if not on(storage) then
+                    return nil
+                end
+                return if os.clock() < till then said else "Put all away"
             end, function(storage)
                 if not on(storage) or storage:state() ~= "play" or storage:hasRequest() or storage.events ~= 0 then
                     return
@@ -80,7 +88,7 @@ return {
                 if stayed > 0 then
                     text ..= ` {stayed} stayed.`
                 end
-                screen.toast(text, 3)
+                said, till = text, os.clock() + 4
             end)
         end)
     end,

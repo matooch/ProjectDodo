@@ -11,6 +11,8 @@ local types = acnh.define({
     DayChange = { fields = { daysB = "0x8 s64", lastB = "0x20 CalendarTime" } },
     -- "The system is set to a date outside the supported range": true past the end of 2060
     DateRange = { functions = { isOutside = "0xf3f708 bool()" } },
+    -- Whether the island has come far enough for an event of CalendarEventParam: all that looks for the day's events asks it
+    CalendarGate = { functions = { isOpen = "0x779630 bool(void* mgr, SafeString* label, s32 any)" } },
 })
 
 local HOUR, DAY = 3600, 86400
@@ -82,32 +84,17 @@ local function firstFrom(day, days)
 end
 
 -- What the tables had, by row, to put it back
-local wereEvents, wereBirthdays = game.keep("calendarEvents", {}), game.keep("calendarBirthdays", {})
+local wereBirthdays = game.keep("calendarBirthdays", {})
 
-local function setEvents(on)
-    local events = tables.CalendarEventParam
-    if not events then
-        return false
-    end
-    for i, row in events do
-        if not KEPT[row.LabelShort] then
-            local were = wereEvents[i]
-            if on and not were then
-                were = {}
-                for _, column in { "MonthNorth", "MonthSouth" } do
-                    were[column] = row[column]
-                end
-                for year = 2000, 2060 do
-                    were["Month" .. year] = row["Month" .. year]
-                end
-                wereEvents[i] = were
-            end
-            for column, month in were or {} do
-                row[column] = if on then 0 else month
-            end
+local closed = {} -- the events that are switched off, by LabelLong
+local function isClosed(label)
+    if closed[label] == nil then
+        closed[label] = false
+        for _, row in tables.CalendarEventParam or {} do
+            closed[row.LabelLong] = not KEPT[row.LabelShort]
         end
     end
-    return true
+    return closed[label]
 end
 
 local function setBirthdays(on)
@@ -270,25 +257,24 @@ function calendar.setup(ctx)
         end
     end)
 
+    types.CalendarGate.isOpen:after(function(_, label, _, open)
+        return if open and isOn() and isClosed(label:text()) then false else nil
+    end)
+
     types.DateRange.isOutside:replace(function(original)
         local now = types.GameClock.instance().now
         return original() and not (clock.moment() and now.year > 2060 and now.year <= LAST_YEAR)
     end)
 
-    local events, birthdays = false, false
+    local birthdays = false
     game.onFrame(function()
-        local on = isOn()
-        if events ~= on and setEvents(on) then
-            events = on
-        end
-        on = on and ctx.settings.calendar_birthdays and acnh.player() ~= nil
+        local on = isOn() and ctx.settings.calendar_birthdays and acnh.player() ~= nil
         if birthdays ~= on and setBirthdays(on) then
             birthdays = on
         end
     end)
 
     game.onUnload(function()
-        setEvents(false)
         setBirthdays(false)
     end)
 end

@@ -232,7 +232,8 @@ end
 
 function construction.isFree()
     local me = acnh.player()
-    if not me or acnh.stage() ~= "MainField" then
+    -- While the island loads the player is there before what holds its state is
+    if not me or not me.states or acnh.stage() ~= "MainField" then
         return false
     end
     local state = me:state()

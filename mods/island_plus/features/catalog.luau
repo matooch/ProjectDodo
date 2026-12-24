@@ -155,6 +155,8 @@ local function show(of, grid)
     if #shown > 0 then
         pick(shown[1])
         of:focus(grid, 1)
+    else
+        picked = nil
     end
 end
 
@@ -227,7 +229,7 @@ app = screen.new({
         side:image({
             width = 260, height = 260,
             texture = function()
-                return picked and pictureOf(picked.variants[variant].id, body, fabric)
+                return picked and pictureOf(picked.variants[variant].id, body, fabric) or nil
             end,
         })
         side:text(function()
@@ -286,6 +288,7 @@ app = screen.new({
         end
     end,
     onOpen = function()
+        search, note = nil, ""
         if index.done then
             filter()
         end

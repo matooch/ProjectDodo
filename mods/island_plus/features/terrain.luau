@@ -77,6 +77,21 @@ return {
                 end
                 local function put(which)
                     return function()
+                        read()
+                        local now = { unit = table.clone(pieces.unit), road = table.clone(pieces.road), level = table.clone(pieces.level) }
+                        local changed = {}
+                        for _, one in changes do
+                            changed[one.i] = true
+                            now.unit[one.i], now.road[one.i], now.level[one.i] = table.unpack(one[which])
+                        end
+                        for _, i in people do -- villagers walk on meanwhile
+                            if changed[i] then
+                                return false, "Somebody is in the way"
+                            end
+                        end
+                        if edit.traps(site, cells, tiles.read(catalog, now), people) then
+                            return false, "Somebody or a door would be shut in"
+                        end
                         return ground.write(changes, which)
                     end
                 end

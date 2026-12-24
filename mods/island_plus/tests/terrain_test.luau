@@ -35,7 +35,7 @@ local function island()
     for i = 1, W * H do
         pieces.unit[i], pieces.road[i], pieces.level[i] = 0, 0, 0
     end
-    local ground = { width = W, height = H, highest = 3, fixed = {}, busy = {} }
+    local ground = { width = W, height = H, highest = 3, fixed = {}, busy = {}, loose = {} }
     for i = 1, W * H do
         local x, z = (i - 1) % W, (i - 1) // W
         ground.fixed[i] = (x < 2 or z < 2 or x >= W - 2 or z >= H - 2) or nil
@@ -96,6 +96,17 @@ do
     assert(after[person] == 0 and left[person] == "fixed" and after[person + 1] == 0 and left[person + 1] == "beside")
     assert(after[item] == 0 and left[item] == "busy")
     assert(after[1] == 0 and after[20 * W + 20] == 1)
+end
+
+-- What grows goes up with the ground, but not onto an edge
+do
+    local pieces, ground = island()
+    local inside, rim = 12 * W + 15, 10 * W + 15
+    ground.loose[inside], ground.loose[rim] = true, true
+    local s = select.new(W, H)
+    s:rect(8, 10, 24, 20, true)
+    local _, left, after = run(pieces, ground, edit.raise, s, tiles.read(catalog, pieces), 1)
+    assert(after[inside] == 1 and after[rim] == 0 and left[rim] == "busy" and not left[inside])
 end
 
 -- Nobody is shut in: not by a cliff around them, nor by water

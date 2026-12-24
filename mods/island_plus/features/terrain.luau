@@ -16,13 +16,13 @@ local mapView = require("./terrain_map")
 local WIDTH = ground.WIDTH
 local AREA = { x = 10, z = 10, across = 92, down = 74 } -- of the map: the rest is the sea
 local LEAVES = {
-    fixed = "Coast, building or person", beside = "Too near to a building", busy = "Something stands here",
+    fixed = "Coast, building or person", beside = "Too near to a building", busy = "Furniture or a design is here",
 }
 local COLORS = {
     land0 = { 104, 168, 92 }, land1 = { 138, 196, 104 }, land2 = { 176, 218, 126 }, land3 = { 212, 238, 160 },
     water0 = { 70, 150, 214 }, water1 = { 96, 176, 230 }, water2 = { 128, 200, 242 }, water3 = { 160, 220, 250 },
     path0 = { 176, 136, 92 }, path1 = { 196, 156, 110 }, path2 = { 212, 176, 130 }, path3 = { 228, 196, 152 },
-    fixed = { 206, 196, 170 }, fixedWater = { 120, 160, 180 }, thing = { 70, 60, 50 },
+    fixed = { 206, 196, 170 }, fixedWater = { 120, 160, 180 }, thing = { 70, 60, 50 }, plant = { 50, 110, 70 },
 }
 local ROADS = { Soil = "Dirt", Stone = "Stone", Brick = "Brick", DarkSoil = "Dark dirt", FanPattern = "Arched tile", Sand = "Sand",
     Tile = "Terra-cotta", Wood = "Wood" }
@@ -54,9 +54,10 @@ return {
             local function read()
                 pieces = ground.read()
                 cells = tiles.read(catalog, pieces)
-                local fixed, busy
-                fixed, busy, people = ground.limits()
-                site = { width = WIDTH, height = ground.HEIGHT, highest = ctx.settings.terrain_highest, fixed = fixed, busy = busy }
+                local fixed, busy, loose
+                fixed, busy, loose, people = ground.limits()
+                site = { width = WIDTH, height = ground.HEIGHT, highest = ctx.settings.terrain_highest, fixed = fixed, busy = busy,
+                    loose = loose }
             end
             read()
 
@@ -100,7 +101,7 @@ return {
                     cells = what.cells,
                     fits = function(cell, x, z)
                         local i = open.selection:index(x + cell[1], z + cell[2])
-                        return i ~= nil and not site.fixed[i] and not site.busy[i]
+                        return i ~= nil and not site.fixed[i] and not site.busy[i] and not (site.loose[i] and tiles.isWater(cell[3]))
                     end,
                     put = function(x, z)
                         return change(label, edit.paste(what, site, cells, x, z, from and edit.clear(from, cells)))
@@ -171,7 +172,7 @@ return {
                     return kind .. math.min(tiles.level(cell), 3)
                 end,
                 dotOf = function(i)
-                    return if site.busy[i] and not site.fixed[i] then "thing" else nil
+                    return if site.fixed[i] then nil elseif site.busy[i] then "thing" elseif site.loose[i] then "plant" else nil
                 end,
                 alike = function(i, j)
                     return cells[i] == cells[j] and site.fixed[i] == site.fixed[j]
@@ -181,12 +182,12 @@ return {
                     local road = catalog.roads[tiles.road(cell)]
                     return {
                         `Level {tiles.level(cell)}, ` .. (if tiles.isWater(cell) then "water" elseif road then string.lower(ROADS[road.name] or road.name) else "grass"),
-                        if site.fixed[i] then LEAVES.fixed elseif site.busy[i] then LEAVES.busy else "Free",
+                        if site.fixed[i] then LEAVES.fixed elseif site.busy[i] then LEAVES.busy elseif site.loose[i] then "Something grows or lies here" else "Free",
                     }
                 end,
                 actions = actions,
                 onMove = read,
-                canClose = function() return #ground.waiting == 0 end,
+                canClose = function() return not ground.isBusy() end,
                 onClose = function()
                     steps:clear()
                     open = nil

@@ -1,6 +1,8 @@
 -- The island's terrain in the running game (3.0.3): what is there, what may be changed, and changing it while it shows.
 --
--- The save keeps a piece per cell (10 a side, 112 by 96 of them), and the field reads it there. After a change the game's own
+-- The save keeps a piece per cell (10 a side, 112 by 96 of them), and the field reads it there. It is only changed with the game's
+-- own function: that also notes what changed, and a save writes nothing else (what is just written there shows, and is gone or
+-- half there after loading). After a change the game's own
 -- steps for a dug or built cell are run for the 3 by 3 cells around: the collision, the ground's look, the grass, the models.
 local acnh = require("@acnh")
 local tables = require("@acnh/tables")
@@ -12,13 +14,15 @@ local ground = {}
 local WIDTH, HEIGHT, CELL = 112, 96, 10
 ground.WIDTH, ground.HEIGHT, ground.CELL = WIDTH, HEIGHT, CELL
 -- A cell is 14 bytes: two parts of an id, a variation (u16 each) and turns (u8 and a gap), then the level
-local EMPTY = 0xfffe
+local EMPTY, FILLER = 0xfffe, 0xfffd -- an item's id for none, and for a cell of another's space
+local NO_DESIGN = 63488
 local FIRST = 16 -- the field's cell where the save's map starts, both ways: around it is the sea
 ground.FIRST = FIRST
 
 local FIELD_MGR = 0x509d040
 local STEPS = { 0x11ee4e0, 0x11ee6e0, 0x11eeba8, 0x11eed50 } -- in the game's order (0x21e6a40)
-local READ_PATCH = 0x120a960
+local READ_PATCH, SET_CELL = 0x120a960, 0x1209ff0
+local CELL_VTABLE = 0x47f9720 + 0x10 -- of a cell's place
 
 -- The field the player is on, nil when it is not the island's
 local function field()
@@ -149,11 +153,24 @@ local function isLand(flags)
     return bit32.btest(flags, 0x100) and bit32.band(flags, 0x2a00) ~= 0x2a00
 end
 
+-- Whether what is on a cell goes up and down with it: what grows there, stones and drops. Not furniture (nor, below, what is
+-- larger than its cell)
+local furniture = {} -- by id
+local function isLoose(id, address)
+    if id == FILLER then
+        return false
+    end
+    if furniture[id] == nil then
+        furniture[id] = types.SaveItemName(address):accessor():isFurniture()
+    end
+    return not furniture[id]
+end
+
 local AROUND = 4 -- cells around a building's own that stay
 
--- fixed and busy as terrain_edit.luau takes them, and the cells of everybody and of the buildings, not to shut in
+-- fixed, busy and loose as terrain_edit.luau takes them, and the cells of everybody and of the buildings, not to shut in
 function ground.limits()
-    local fixed, busy, people = {}, {}, {}
+    local fixed, busy, loose, people = {}, {}, {}, {}
     local function add(x, z)
         if x >= 0 and z >= 0 and x < WIDTH and z < HEIGHT then
             table.insert(people, z * WIDTH + x + 1)
@@ -206,20 +223,49 @@ function ground.limits()
         for z = 0, HEIGHT * 2 - 1 do
             local at = start + (z + FIRST * 2 - layer.originZ) * row + (FIRST * 2 - layer.originX) * size
             for x = 0, WIDTH * 2 - 1 do
-                if x + FIRST * 2 - layer.originX < across and mem.read("u16", at + x * size) ~= EMPTY then
-                    busy[z // 2 * WIDTH + x // 2 + 1] = true
+                local id = if x + FIRST * 2 - layer.originX < across then mem.read("u16", at + x * size) else EMPTY
+                local i = z // 2 * WIDTH + x // 2 + 1
+                if id == FILLER then -- how far its owner is (0x11e4f58): a tree's are in its own cell
+                    local from = mem.read("u32", at + x * size + 4)
+                    local ownX, ownZ = (x - bit32.extract(from, 16, 8)) // 2, (z - bit32.extract(from, 24, 8)) // 2
+                    local owner = ownZ * WIDTH + ownX + 1
+                    if owner ~= i then
+                        busy[i], busy[owner] = true, true
+                    end
+                elseif id ~= EMPTY then
+                    local into = if index == 0 and isLoose(id, at + x * size) then loose else busy
+                    into[i] = true
                 end
             end
         end
     end
-    return fixed, busy, people
+
+    local designs = mem.read("u64", field() + 0xc0) -- those the player paved with
+    local grid = types.FieldItemCells(designs + 0x10):grid()
+    local left, top = mem.read("s32", designs + 0x40), mem.read("s32", designs + 0x44)
+    local start = grid.save + grid:offset(FIRST - left, FIRST - top)
+    local east = tonumber(grid:offset(1, 0)) - tonumber(grid:offset(0, 0))
+    local south = tonumber(grid:offset(0, 1)) - tonumber(grid:offset(0, 0))
+    for z = 0, HEIGHT - 1 do
+        for x = 0, WIDTH - 1 do
+            if mem.read("u16", start + x * east + z * south) ~= NO_DESIGN then
+                busy[z * WIDTH + x + 1] = true
+            end
+        end
+    end
+    return fixed, busy, loose, people
 end
 
 -- ---- changing it ----
 
 local AT_ONCE = 6 -- 3 by 3 patches a frame: the game's lists of what to make again have limited room
 local waiting = {} -- the patches' middles
-ground.waiting = waiting
+local moved = {} -- cells of another height now: what stands there is drawn again once the ground is
+local REDRAWS = 30 -- a frame
+
+function ground.isBusy()
+    return #waiting > 0 or #moved > 0
+end
 
 local function refresh(x, z)
     local current = field()
@@ -251,6 +297,25 @@ game.onFrame(function()
         local one = table.remove(waiting)
         refresh(one[1], one[2])
     end
+    if #waiting == 0 and #moved > 0 and field() then
+        local layer = types.FieldItemMgr.instance().field.layers[0].layer
+        local grid, at = layer.cells:grid(), types.FieldCell.temp()
+        for _ = 1, math.min(REDRAWS, #moved) do
+            local i = table.remove(moved)
+            for n = 0, 3 do
+                at.x = ((i - 1) % WIDTH + FIRST) * 2 + n % 2
+                at.z = ((i - 1) // WIDTH + FIRST) * 2 + n // 2
+                local item = grid.save + grid:offset(at.x - layer.originX, at.z - layer.originZ)
+                local id = mem.read("u16", item)
+                if id ~= EMPTY and isLoose(id, item) then
+                    at:redraw(0)
+                end
+            end
+        end
+    elseif #moved > 0 and not field() then
+        table.clear(moved)
+        table.clear(waiting)
+    end
 end)
 
 -- Puts pieces in the save at once, and has them shown over the next frames. changes: terrain_edit.diff's, which: "after" or
@@ -259,12 +324,19 @@ function ground.write(changes, which)
     if not field() then
         return false, "Only on the island"
     end
-    local start, east, south = mapOf()
-    local blocks = {}
+    local grid, blocks = mem.read("u64", field() + 0xa8), {}
+    local piece, at = mem.temp(16), mem.temp(16)
+    mem.write("u64", at, game.base + CELL_VTABLE)
     for _, change in changes do
         local x, z = (change.i - 1) % WIDTH, (change.i - 1) // WIDTH
-        writeCell(start + x * east + z * south, change[which])
+        writeCell(piece, change[which])
+        mem.write("s32", at + 8, x + FIRST)
+        mem.write("s32", at + 0xc, z + FIRST)
+        game.call(game.base + SET_CELL, "v(ppp)", grid, piece, at)
         blocks[(z // 3) * 64 + x // 3] = true
+        if change.before[3] ~= change.after[3] then
+            table.insert(moved, change.i)
+        end
     end
     for block in blocks do
         table.insert(waiting, { block % 64 * 3 + 1 + FIRST, block // 64 * 3 + 1 + FIRST })

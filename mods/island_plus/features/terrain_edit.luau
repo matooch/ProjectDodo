@@ -5,9 +5,10 @@
 --   - water is on flat ground, or falls straight over an edge, one level down
 -- What a batch asks for is brought within them: a hill gets steps, water that could not stay is left out.
 --
--- ground: { width, height, highest = 3, fixed = { i -> true }, busy = { i -> true } }
+-- ground: { width, height, highest = 3, fixed = { i -> true }, busy = { i -> true }, loose = { i -> true } }
 --   fixed: the coast, buildings, bridges, people. Not changed, nor the ground beside them
---   busy: something stands there. The ground under it stays, and does not become an edge
+--   busy: furniture or a design is there. The ground under it stays, and does not become an edge
+--   loose: something else stands there, a tree or a flower, which goes up and down with the ground, but not onto an edge
 local shapes = require("./terrain_shapes")
 local tiles = require("./terrain_tiles")
 
@@ -118,7 +119,7 @@ local function attempt(ground, map, want, frozen, left)
     first = {}
     for i, level in down do
         neighbours(ground, i, function(n) -- what stands beside it does not get an edge
-            if ground.busy[n] then
+            if ground.busy[n] or ground.loose[n] and not down[n] then
                 level = math.max(level, math.min(levels[n], levels[i]))
             end
         end)
@@ -129,12 +130,29 @@ local function attempt(ground, map, want, frozen, left)
     end
     settle(ground, levels, first, 1)
 
+    local isAgain = false
+    for i in want do
+        if ground.loose[i] and levels[i] ~= map[i] % 8 then
+            local onEdge = false
+            neighbours(ground, i, function(n)
+                onEdge = onEdge or levels[n] < levels[i]
+            end)
+            if onEdge then
+                frozen[i], isAgain = true, true
+                leave(i, "busy")
+            end
+        end
+    end
+    if isAgain then
+        return nil, true
+    end
+
     local after, touched = table.clone(map), {}
     for i, cell in want do
         if not ground.fixed[i] then
             local water, had = cell % 16 >= WATER, map[i] % 16 >= WATER
             if water ~= had then
-                if ground.busy[i] then
+                if ground.busy[i] or ground.loose[i] then
                     leave(i, "busy")
                     water = had
                 elseif isBeside(ground, ground.fixed, i) then

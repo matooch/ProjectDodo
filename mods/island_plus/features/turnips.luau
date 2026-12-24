@@ -155,6 +155,7 @@ return {
 
         phone.app({
             name = "Turnips",
+            icon = "Layout_MenuIcon_Kabu",
             color = { 190, 110, 150 },
             page = function(column)
                 if not on() then

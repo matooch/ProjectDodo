@@ -104,6 +104,7 @@ return {
 
         phone.app({
             name = "Bank",
+            icon = "Layout_MenuIcon_MoneyBag039",
             color = { 70, 140, 90 },
             page = function(column)
                 if not on() then

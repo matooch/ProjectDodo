@@ -7,7 +7,13 @@
 --   ctx.active()   whether features may act now: day 2 or later, and not online. Ask it in every hook
 --   ctx.data(name) the feature's own table, kept with the save
 --   ctx.onNewDay(f), ctx.onFirstActive(f)   f() after a new day began; once, when the mod starts to act on an island
---   ctx.islandSetup(entry)   something to choose once in the Island Setup screen (island_setup.luau)
+--   ctx.islandSetup(entry)   something to choose once in the Island Setup screen (features/island_setup.luau). entry is
+--       { id = "bank_starter", name = "Starter money", info = "One line under it" (or nil), apply = function() end }
+--     apply() is called once per island, when the player confirms. For a choice add
+--       options = { "Red", "Blue" }, label = function(value) return value end (or nil), current = function() end (or nil)
+--     then apply(value) is called when the player confirms another value than current() (without current: than the one
+--     applied last, at first options[1]). The screen opens by itself once, and again from the phone's Island Plus app.
+--     Keep what apply does in the save or in ctx.data: it must survive a reload.
 local gate = require("./gate")
 
 local FEATURES = {

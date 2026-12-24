@@ -128,6 +128,85 @@ local function setBirthdays(on)
     return true
 end
 
+-- Dates of the save (year, month and day: 16, 8 and 8 bits) or of the clock, as their midnight; nil: none
+local function midnight(date)
+    date = types.CalendarTime(date._address)
+    return if date.year > 0 and date.month > 0 and date.day > 0 then at(date.year, date.month, date.day) else nil
+end
+
+local function setDate(date, day)
+    local new = os.date("!*t", day)
+    date = types.CalendarTime(date._address)
+    date.year, date.month, date.day = new.year, new.month, new.day
+end
+
+-- The last day of the island was so long ago for the game; with its dates moved along, it is yesterday, and what was
+-- before keeps its distance. Turned back to the first year, everything the island remembers goes with it.
+local function moveDates(last, by)
+    local function move(date)
+        local day = midnight(date)
+        if day and day <= last then
+            setDate(date, day + by)
+        end
+    end
+    local land = acnh.land()
+    local isBack = by < 0
+
+    local villagers = land.Npc.NpcVillager
+    local function moveOf(list, count)
+        for i = 0, count - 1 do
+            for j = 0, 7 do
+                local memory = list[i].Memory[j]
+                move(memory.LastTalkDate)
+                move(memory.LastMailSendDate)
+                move(memory.GreetingSetDate)
+                if isBack then
+                    move(memory.HandleNameUpdateDate)
+                end
+            end
+            if isBack then
+                move(list[i].PhraseSetDate)
+                for j = 0, 159 do
+                    move(list[i].LightMemory[j].LastTalkDate)
+                    move(list[i].LightMemory[j].HandleNameUpdateDate)
+                end
+            end
+        end
+    end
+    moveOf(villagers.Animal, 10)
+    if isBack then
+        moveOf(villagers.MoveInAnimal, 4)
+        moveOf(villagers.MoveOutAnimal, 10)
+        for i = 0, 419 do
+            move(villagers.NpcArchive[i].MoveoutDate)
+        end
+        for i = 0, 1023 do
+            move(land.Museum.DonationDate[i])
+        end
+        move(villagers.LastSurpriseDate)
+        move(land.LandTime.CreateDate)
+        move(land.BulletinBoard.BuiltDate)
+        for i = 0, 29 do
+            move(land.BulletinBoard.Stock.Buffer[i].Date)
+        end
+        move(land.NpcCamp.LastVisitTime)
+    end
+
+    for _, player in acnh.players() do
+        move(player.save.LastPlayDate)
+        if isBack then
+            move(player.save.BirthdayLiveDate)
+            move(player.save.ProfileMain.TimeStamp)
+            for i = 0, 99 do
+                move(player.other.LatestCatalogInfo.LatestTime[i])
+            end
+            for i = 0, 4 do
+                move(player.other.Memories.Memories[i].Date)
+            end
+        end
+    end
+end
+
 function calendar.setup(ctx)
     local data = ctx.data("calendar") -- day: the island's, as its midnight
     local function isOn()
@@ -156,17 +235,20 @@ function calendar.setup(ctx)
         end
     end)
 
-    -- The days between were not lived: no weeds, cockroaches or letters of weeks
+    -- The days between were not lived: no weeds, cockroaches or letters of weeks, and no villager who missed you
     types.DayChange.apply:before(function(change)
         if not isOn() then
             return
         end
-        local today = change.today
-        local before = os.date("!*t", at(today.year, today.month, today.day) - DAY)
-        for days, last in { days = "last", daysB = "lastB" } do
+        change = types.DayChange(change._address) -- with our fields
+        local today, last = midnight(change.today), midnight(change.last)
+        if change.days ~= 0 and change.days ~= 1 then
+            moveDates(last, today - DAY - last)
+        end
+        for days, field in { days = "last", daysB = "lastB" } do
             if change[days] ~= 0 and change[days] ~= 1 then
                 change[days] = 1
-                change[last].year, change[last].month, change[last].day = before.year, before.month, before.day
+                setDate(change[field], today - DAY)
             end
         end
     end)

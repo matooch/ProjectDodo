@@ -7,6 +7,7 @@
 --   zooms = { 14, 28 }            the size of a cell in each view; the first shows all of the area
 --   colors = { key -> color }     colorOf(i): a cell's key; both asked again after redraw()
 --   dotOf(i)                      a color's key for a dot in the cell, or nil (not in the first view)
+--   shapes(x, z, across, down)    rectangles over those cells, of any size: { { x, z, across, down, color's key } } (also there)
 --   alike(i, j)                   whether two cells are one patch for "Same"
 --   about(i)                      lines for the side panel, for the cell under the cursor
 --   actions()                     { { text, f, enabled }... } of the menu
@@ -115,7 +116,11 @@ local function paint(self)
                 end
             end
         end
-        draw(self, self.dots, dots, options.colors, options.zooms[self.zoom] // 2)
+        if self.zoom > 1 and options.shapes then
+            draw(self, self.dots, options.shapes(self.viewX, self.viewZ, self.across, self.down), options.colors, 4)
+        else
+            draw(self, self.dots, dots, options.colors, options.zooms[self.zoom] // 2)
+        end
     end
     if self.stale.ground or self.stale.marks then
         draw(self, self.marks, mesh.make(marks(self), options.width, self.viewX, self.viewZ, self.across, self.down), MARK_COLORS, 0)

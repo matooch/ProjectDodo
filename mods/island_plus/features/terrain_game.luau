@@ -168,46 +168,55 @@ end
 
 local AROUND = 4 -- cells around a building's own that stay
 
--- fixed, busy and loose as terrain_edit.luau takes them, and the cells of everybody and of the buildings, not to shut in
-function ground.limits()
-    local fixed, busy, loose, people = {}, {}, {}, {}
+-- Where buildings and people are, as a set of cells with what is there, and a list of their own cells. around(structure): how
+-- many cells from its middle a building takes
+function ground.taken(around)
+    local taken, people = {}, {}
     local function add(x, z)
         if x >= 0 and z >= 0 and x < WIDTH and z < HEIGHT then
             table.insert(people, z * WIDTH + x + 1)
         end
     end
-    local function fix(x1, z1, x2, z2)
+    local function take(x1, z1, x2, z2, what)
         for z = math.max(z1, 0), math.min(z2, HEIGHT - 1) do
             for x = math.max(x1, 0), math.min(x2, WIDTH - 1) do
-                fixed[z * WIDTH + x + 1] = true
+                taken[z * WIDTH + x + 1] = what
             end
         end
     end
-    for i, flags in readFlags() do
-        if not isLand(flags) then
-            fixed[i] = true
-        end
-    end
-
     local save = acnh.land().MainField
     for _, structure in save.MainFieldStructure.StructureList do
         if structure.BaseUnitX > 0 and structure.BaseUnitZ > 0 then
             local x, z = structure.BaseUnitX // 2 - FIRST, structure.BaseUnitZ // 2 - FIRST
-            fix(x - AROUND, z - AROUND, x + AROUND, z + AROUND)
+            local reach = around(structure)
+            take(x - reach, z - reach, x + reach, z + reach, "A building is here")
             add(x, z)
         end
     end
     local plazaX, plazaZ = save.EventPlazaLeftUpX // 2 - FIRST, save.EventPlazaLeftUpZ // 2 - FIRST
-    fix(plazaX - 1, plazaZ - 1, plazaX + 12, plazaZ + 10)
-
+    take(plazaX - 1, plazaZ - 1, plazaX + 12, plazaZ + 10, "The plaza is here")
     for _, class in { "PlayerActor", "NpcActor" } do
         for _, actor in acnh.actors(class) do
             local at = actor.body and actor.body.position
             if at then
                 local x, z = at.x // CELL - FIRST, at.z // CELL - FIRST
-                fix(x - 1, z - 1, x + 1, z + 1)
+                take(x - 1, z - 1, x + 1, z + 1, "Somebody is in the way")
                 add(x, z)
             end
+        end
+    end
+    return taken, people
+end
+
+-- fixed, busy and loose as terrain_edit.luau takes them, and the cells of everybody and of the buildings, not to shut in
+function ground.limits()
+    local busy, loose = {}, {}
+    local fixed, people = ground.taken(function()
+        return AROUND
+    end)
+    for i, flags in readFlags() do
+        if not isLand(flags) then
+            fixed[i] = true
         end
     end
 

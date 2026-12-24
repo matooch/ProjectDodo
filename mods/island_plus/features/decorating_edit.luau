@@ -98,7 +98,7 @@ function edit.turned(group, clockwise)
     end
     return all
 end
-edit.CLOCKWISE = 1 -- how a direction changes by a quarter turn clockwise
+edit.CLOCKWISE = 3 -- how a direction changes by a quarter turn clockwise: 0 is south, 1 east, 2 north, 3 west
 
 -- A copy of a group where each thing turns on its own spot. What stands on another turns with that one
 function edit.turnedEach(group, clockwise)

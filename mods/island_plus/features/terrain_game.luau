@@ -169,8 +169,8 @@ end
 local AROUND = 4 -- cells around a building's own that stay
 
 -- Where buildings and people are, as a set of cells with what is there, and a list of their own cells. around(structure): how
--- many cells from its middle a building takes
-function ground.taken(around)
+-- many cells from its middle a building takes. beside: how many around a person
+function ground.taken(around, beside)
     local taken, people = {}, {}
     local function add(x, z)
         if x >= 0 and z >= 0 and x < WIDTH and z < HEIGHT then
@@ -200,7 +200,7 @@ function ground.taken(around)
             local at = actor.body and actor.body.position
             if at then
                 local x, z = at.x // CELL - FIRST, at.z // CELL - FIRST
-                take(x - 1, z - 1, x + 1, z + 1, "Somebody is in the way")
+                take(x - beside, z - beside, x + beside, z + beside, "Somebody is in the way")
                 add(x, z)
             end
         end
@@ -213,7 +213,7 @@ function ground.limits()
     local busy, loose = {}, {}
     local fixed, people = ground.taken(function()
         return AROUND
-    end)
+    end, 1)
     for i, flags in readFlags() do
         if not isLand(flags) then
             fixed[i] = true

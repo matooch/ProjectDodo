@@ -20,7 +20,7 @@ local COLORS = {
     land0 = { 104, 168, 92 }, land1 = { 138, 196, 104 }, land2 = { 176, 218, 126 }, land3 = { 212, 238, 160 },
     water0 = { 70, 150, 214 }, water1 = { 96, 176, 230 }, water2 = { 128, 200, 242 }, water3 = { 160, 220, 250 },
     path0 = { 176, 136, 92 }, path1 = { 196, 156, 110 }, path2 = { 212, 176, 130 }, path3 = { 228, 196, 152 },
-    blocked = { 206, 196, 170 }, furniture = { 200, 80, 60 }, item = { 240, 190, 50 }, nature = { 50, 110, 70 }, top = { 250, 240, 230 },
+    blocked = { 206, 196, 170 }, furniture = { 200, 80, 60 }, item = { 240, 190, 50 }, nature = { 50, 110, 70 }, fixed = { 120, 110, 100 }, top = { 250, 240, 230 },
 }
 
 return {
@@ -45,7 +45,7 @@ return {
             local all, world, cells, on, clip
             local nature = ctx.settings.decorating_nature
             local function wanted(thing)
-                return nature or thing.sort ~= "nature"
+                return thing.sort == "furniture" or thing.sort == "item" or nature and thing.sort == "nature"
             end
             local function read()
                 cells = tiles.read(ground.catalog(), ground.read())
@@ -266,7 +266,7 @@ return {
                 z = at and math.clamp(at.z // 10 - ground.FIRST, AREA.z, AREA.z + AREA.down - 1),
                 colorOf = function(i)
                     local cell, has = cells[i], on[i]
-                    if has and has[1].sort ~= "nature" and open and open.zoom == 1 then
+                    if has and (has[1].sort == "furniture" or has[1].sort == "item") and open and open.zoom == 1 then
                         return has[1].sort
                     end
                     local kind = if tiles.isWater(cell) then "water" elseif world.blocked[i] then "blocked"

@@ -31,7 +31,7 @@ local function turnedTo(first, dir)
     return bit32.bor(bit32.band(first, bit32.bnot(bit32.lshift(TURN, 16))), bit32.lshift(dir, 16))
 end
 
--- sort: "furniture", "item" (what can be dropped) or "nature" (what grows, stones and the like: no item of a pocket)
+-- sort: "furniture", "item" (what can be dropped), "nature" (what grows, stones and the like: no item of a pocket) or "fixed"
 local function kindOf(first, second)
     local id = bit32.band(first, 0xffff)
     local kind = kinds[id]
@@ -41,6 +41,9 @@ local function kindOf(first, second)
     local item = itemOf(first, second)
     local furniture = item:accessor():isFurniture()
     kind = { areas = {}, turns = furniture, sort = if furniture then "furniture" elseif item:row() then "item" else "nature" }
+    if item:kind() == "HousePost" then -- a home's mailbox
+        kind.sort = "fixed"
+    end
     local space = types.ItemArea.temp()
     for dir = 0, 3 do
         if furniture then
@@ -98,12 +101,11 @@ function things.read()
 end
 
 local WATER = 0x1 -- of the field's flags
-local LARGE = 4 -- cells from the middle of a building to its edge, and what a tent takes
-local SMALL = 2
+local HOMES, HOME, OTHER = 18, 3, 4 -- a building's ids up to there are homes; cells kept free from a home's middle, and another's
 
 -- What decorating_edit.fits takes
 function things.world(all)
-    local blocked = ground.taken(things.reach)
+    local blocked = ground.taken(things.reach, 0)
     for i, flags in ground.flags() do
         if bit32.btest(flags, WATER) then
             blocked[i] = "Water"
@@ -115,7 +117,7 @@ function things.world(all)
 end
 
 function things.reach(structure)
-    return if structure.Type == 0 then SMALL else LARGE
+    return if structure.StructureIndexUniqueID <= HOMES then HOME else OTHER
 end
 
 function things.isGround(flags)

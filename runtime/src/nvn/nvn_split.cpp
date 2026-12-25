@@ -1,6 +1,7 @@
 // Split screen in one running game (video.split_screen = 1 / NX_SPLIT; off by default: no hook is made then). The game
 // has one camera, so its frames take turns: one is drawn for the main player, the next for the second one of a
 // couch co-op, and each present shows the newest picture of both, side by side. Each view gets half the frame rate.
+// Between one picture and two nothing jumps: see Change.
 // What was found and measured: docs/island_plus/SPLIT_SCREEN.md. 3.0.3 only (checked by the hooked words).
 //
 // - CameraBase::apply (main+7a8414, x0 = the camera): what the game's camera decided (position +0x290, target +0x2a8)
@@ -11,6 +12,7 @@
 //   out of the picture and warps them to the main one at 60 (mSharePlaySubWarpTimer). The count is kept at 0.
 #include "nvn_split.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -93,6 +95,23 @@ struct Follow {
     Vec at, zoom;
 };
 Follow g_follow[2];
+Vec mix(Vec a, Vec b, float t) { return a + (b - a) * t; }
+float mix(float a, float b, float t) { return a + (b - a) * t; }
+float ease(float t) { return t * t * (3 - 2 * t); }
+
+// Between one picture and two, each 0 to 1 in time. Two ways, as a camera cannot cross the island in half a second:
+// - they walk together or part: at apart = 0 the halves are those of one picture, both drawn from the game's own camera. On the way
+//   to 1 each camera goes to its player, and the part of its frame that is shown slides from its half to the middle.
+// - one picture is needed while they are apart (a menu, a talk), or two at once far from each other (kSlide): the line
+//   moves instead. At wide = 1 the main player's view has the whole width; it goes on to the game's own camera (lean), or
+//   stays over them while a message is up.
+struct Change {
+    float apart = 0, wide = 0, lean = 0;
+    float waited = 0;  // seconds for the game's camera, which comes from the middle of the group to a menu's place
+    bool main_right = false;  // the side is chosen as the picture parts, and kept
+} g_change;
+bool g_far = false;             // by the distance, two views
+constexpr float kSlide = 160;   // units
 constexpr Vec kLead{0, 10, 10};  // where the game's camera looks from a player who stands
 std::chrono::steady_clock::time_point g_followed;
 
@@ -105,37 +124,88 @@ void message_update(CPU& c, uint64_t address, Fn original, int) {
 }
 bool message_up() { return g_message && g_frame_no - g_message < 12; }  // not back to two between two windows
 
-// Whether there are two views now, and their cameras (in g_follow). The game's own camera is `pos`, `at`.
-// `advance`: the first time in a frame.
+void toward(float& value, bool one, float step) {
+    value = one ? std::min(1.0f, value + step) : std::max(0.0f, value - step);
+}
+
+// Whether the cameras are ours now: g_follow's, and g_change says how the two pictures stand. The game's own camera is
+// `pos`, `at`. `advance`: the first time in a frame.
 bool follow(uint64_t camera, Vec pos, Vec at, bool advance) {
     const int32_t state = get_at<int32_t>(camera + 0x408 + 8);  // CameraGame's state: 0 outdoors, 24 fishing
+    const bool walks = state == 0 || state == 24;
     const uint64_t first = player_actor(main_player());
-    if (!first || (state != 0 && state != 24)) return g_apart = false;
-    Vec who[2] = {position_of(first)}, offset;
+    Vec who[2], offset;
     uint64_t second = 0;
     for (int i = 0; i < 8 && !second; i++)
         if (i != main_player()) second = player_actor(i);
+    if (first) who[0] = position_of(first);
     if (second) who[1] = position_of(second);
     else if (test_offset(offset)) who[1] = who[0] + offset;
-    else return g_apart = false;
+    if (!first || (!second && offset.x == 0 && offset.z == 0)) {
+        g_change = {}, g_far = false;
+        return g_apart = false;
+    }
+    if (!advance) return g_apart;
 
     const Vec d = who[1] - who[0];
     const float away = std::sqrt(d.x * d.x + d.z * d.z);
-    if (g_apart ? away < distance_setting("video.split_join", 70) : away <= distance_setting("video.split_apart", 95))
-        return g_apart = false;
+    g_far = g_far ? away >= distance_setting("video.split_join", 70) : away > distance_setting("video.split_apart", 95);
+    const bool two = g_far && walks && !message_up();
+    Change& c = g_change;
+    if (!g_apart) {
+        if (!two) return false;
+        c = {};
+        c.main_right = d.x < 0;
+        if (away > kSlide) c.apart = c.wide = c.lean = 1;
+    }
 
-    if (g_apart && !advance) return true;
     const auto now = std::chrono::steady_clock::now();
     const float dt = std::clamp(std::chrono::duration<float>(now - g_followed).count(), 1 / 240.0f, 1 / 15.0f);
     g_followed = now;
     const float step = 1 - std::exp(-dt * 7);  // the same at 30, 60 and 120 frames a second
     for (int v = 0; v < 2; v++) {
         const Vec to = who[v] + kLead, gap = to - g_follow[v].at;
-        const bool jump = !g_apart || std::sqrt(gap.x * gap.x + gap.z * gap.z) > 100;  // new, or the player was moved
-        g_follow[v].at = jump ? to : g_follow[v].at + gap * step;
+        const bool moved = std::sqrt(gap.x * gap.x + gap.z * gap.z) > 100;  // taken somewhere else, as through a door
+        if (g_apart && moved && v == 0 && !two) {
+            c = {};
+            return g_apart = false;
+        }
+        g_follow[v].at = !g_apart || moved ? to : g_follow[v].at + gap * step;
         if (state == 0 || !g_apart) g_follow[v].zoom = pos - at;
     }
+    // Both views of a pair stand the same: the change goes on every second frame
+    static float since = 0;
+    since += dt;
+    if (!g_apart) since = 0;
+    else if (!(g_frame_no & 1)) {
+        const float seconds = distance_setting("video.split_smooth", 0.5f) * (walks ? 1 : 0.6f);  // a menu does not wait
+        const float passed = since, by = seconds > 0 ? passed / seconds : 1;
+        since = 0;
+        if (c.wide > 0 || (!two && g_far)) {
+            toward(c.wide, !two, by);
+            const Vec gap = at - g_follow[0].at;
+            const bool leans = !two && (!walks || !g_far);
+            c.waited = leans ? c.waited + passed : 0;
+            if (!leans || c.lean > 0 || c.waited > 1 || std::sqrt(gap.x * gap.x + gap.z * gap.z) < 30) toward(c.lean, leans, by);
+            if (!two && c.wide == 1 && c.lean == 1) c = {};
+        } else toward(c.apart, two, by);
+        if (c.apart == 0) return g_apart = false;
+    }
     return g_apart = true;
+}
+
+// A view's camera and its part of the picture. The game's own camera is `pos`, `at`; view 0 is the main player's
+void view_now(int v, Vec& pos, Vec& at, SplitMark& mark) {
+    const Change& c = g_change;
+    const float apart = ease(c.apart), wide = ease(c.wide), own = v == 0 ? apart * (1 - ease(c.lean)) : apart;
+    at = mix(at, g_follow[v].at, own);
+    pos = mix(pos, g_follow[v].at + g_follow[v].zoom, own);
+    mark.split = c.wide < 1;
+    mark.right = (v == 0) == c.main_right;
+    mark.line = mix(0.5f, c.main_right ? 0.0f : 1.0f, wide);
+    const float width = mark.right ? 1 - mark.line : mark.line;
+    mark.from = mix(mark.right ? 0.5f : 0.0f, 0.5f - width / 2, apart);
+    mark.gap = std::min(apart, 1 - wide);
 }
 
 bool tracing() {
@@ -190,8 +260,11 @@ void apply_camera(CPU& c, uint64_t address, Fn original, int) {
     const bool first = g_camera_frame != g_frame_no;
     g_camera_frame = g_frame_no;
     const bool two = follow(camera, pos, at, first);
-    const bool whole = two && message_up();
-    g_marks[g_frame_no % 8] = {two && !whole, uint8_t(g_frame_no & 1)};
+    const bool whole = two && g_change.wide == 1;
+    SplitMark mark;
+    Vec use_pos = pos, use_at = at;
+    if (two) view_now(whole ? 0 : g_frame_no & 1, use_pos, use_at, mark);
+    g_marks[g_frame_no % 8] = mark;
     static int states[9] = {};  // to log each change of a player's or the camera's state
     bool changed = states[8] != get_at<int32_t>(camera + 0x410);
     states[8] = get_at<int32_t>(camera + 0x410);
@@ -202,12 +275,15 @@ void apply_camera(CPU& c, uint64_t address, Fn original, int) {
         }
     if (tracing() && first && (changed || g_frame_no % 600 == 0))
         log("split: frame %llu %s camera %d at %.1f %.1f %.1f pos %.1f %.1f %.1f, views at %.1f %.1f, %.1f %.1f, players %s",
-            (unsigned long long)g_frame_no, whole ? "message" : two ? "two views" : "one", states[8], double(at.x), double(at.y), double(at.z),
+            (unsigned long long)g_frame_no, whole ? "main's" : two ? "two views" : "one", states[8], double(at.x), double(at.y), double(at.z),
             double(pos.x), double(pos.y), double(pos.z), double(g_follow[0].at.x), double(g_follow[0].at.z),
             double(g_follow[1].at.x), double(g_follow[1].at.z), players_text().c_str());
+    if (tracing() && first && two && (g_change.apart < 1 || g_change.wide > 0))
+        log("split: change %.3f wide %.3f lean %.3f side %d frame %llu at %.1f %.1f, the game's %.1f %.1f, from %.3f line %.3f",
+            double(g_change.apart), double(g_change.wide), double(g_change.lean), g_change.main_right, (unsigned long long)g_frame_no,
+            double(use_at.x), double(use_at.z), double(at.x), double(at.z), double(mark.from), double(mark.line));
     if (two) {
-        const Follow& f = g_follow[whole ? 0 : g_frame_no & 1];
-        g_lent = {camera, pos, at, f.at + f.zoom, f.at};
+        g_lent = {camera, pos, at, use_pos, use_at};
         st(camera + 0x290, g_lent.use_pos), st(camera + 0x2a8, g_lent.use_at);
     }
     call_past_detour(c, address, original);
@@ -256,35 +332,35 @@ bool on() {
 }
 
 // ---- the picture (replay thread, under the GPU lock) -----------------------------------------------------------------
-GpuImage g_both;  // the newest picture of both views, side by side
-bool g_kept[2] = {};
+GpuImage g_both;   // the newest picture of both views, side by side
+GpuImage g_black;  // for the line between them
+bool g_kept = false, g_blackened = false;
 
-bool make_both(const GpuImage& src) {
+bool make_image(GpuImage& image, const GpuImage& src, uint32_t width) {
     VkDevice d = vk_device();
-    if (g_both.image) {
+    if (image.image) {
         if (async_gpu()) frame_wait_all();
         p_vkDeviceWaitIdle(d);
-        p_vkDestroyImage(d, g_both.image, nullptr);
-        p_vkFreeMemory(d, g_both.memory, nullptr);
-        g_both = {};
+        p_vkDestroyImage(d, image.image, nullptr);
+        p_vkFreeMemory(d, image.memory, nullptr);
+        image = {};
     }
     VkImageCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
-    ci.imageType = VK_IMAGE_TYPE_2D, ci.format = src.format, ci.extent = {src.width, src.height, 1};
+    ci.imageType = VK_IMAGE_TYPE_2D, ci.format = src.format, ci.extent = {width, src.height, 1};
     ci.mipLevels = 1, ci.arrayLayers = 1, ci.samples = VK_SAMPLE_COUNT_1_BIT, ci.tiling = VK_IMAGE_TILING_OPTIMAL;
     ci.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-    if (p_vkCreateImage(d, &ci, nullptr, &g_both.image) != VK_SUCCESS) return false;
+    if (p_vkCreateImage(d, &ci, nullptr, &image.image) != VK_SUCCESS) return false;
     VkMemoryRequirements req{};
-    p_vkGetImageMemoryRequirements(d, g_both.image, &req);
+    p_vkGetImageMemoryRequirements(d, image.image, &req);
     VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
     ai.allocationSize = req.size, ai.memoryTypeIndex = memory_type(req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-    if (p_vkAllocateMemory(d, &ai, nullptr, &g_both.memory) != VK_SUCCESS) {
-        p_vkDestroyImage(d, g_both.image, nullptr);
-        g_both = {};
+    if (p_vkAllocateMemory(d, &ai, nullptr, &image.memory) != VK_SUCCESS) {
+        p_vkDestroyImage(d, image.image, nullptr);
+        image = {};
         return false;
     }
-    p_vkBindImageMemory(d, g_both.image, g_both.memory, 0);
-    g_both.format = src.format, g_both.width = src.width, g_both.height = src.height;
-    g_kept[0] = g_kept[1] = false;
+    p_vkBindImageMemory(d, image.image, image.memory, 0);
+    image.format = src.format, image.width = width, image.height = src.height;
     return true;
 }
 
@@ -308,24 +384,44 @@ SplitMark split_present() {
 }
 
 bool split_marked(const SplitMark& m) {
-    if (!m.split) g_kept[0] = g_kept[1] = false;
+    if (!m.split) g_kept = false;
     return m.split;
 }
 
 void split_compose(VkCommandBuffer cb, GpuImage& src, const SplitMark& m) {
     if (src.layout == VK_IMAGE_LAYOUT_UNDEFINED) return;
-    if ((g_both.width != src.width || g_both.height != src.height || g_both.format != src.format) && !make_both(src)) return;
-    const uint32_t half = src.width / 2, line = std::max(1u, src.width / 960);
-    if (!g_kept[0] && !g_kept[1]) {
-        transition(cb, g_both, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    const int32_t width = int32_t(src.width), full_gap = int32_t(std::max(1u, src.width / 960));
+    if (g_both.width != src.width || g_both.height != src.height || g_both.format != src.format) {
+        g_kept = g_blackened = false;
+        if (!make_image(g_both, src, src.width) || !make_image(g_black, src, uint32_t(2 * full_gap))) {
+            g_both.width = 0;  // the next frame tries again
+            return;
+        }
+    }
+    if (!g_blackened) {
+        transition(cb, g_black, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
         VkClearColorValue black{{0, 0, 0, 1}};
         VkImageSubresourceRange all{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-        p_vkCmdClearColorImage(cb, g_both.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &all);
-        transition(cb, g_both, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);  // a barrier before the copy over it
+        p_vkCmdClearColorImage(cb, g_black.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &all);
+        g_blackened = true;
     }
-    // The middle of the view: as large as with one picture, half as wide
-    copy(cb, src, g_both, int32_t(half / 2 + (m.view ? line : 0)), m.view ? int32_t(half + line) : 0, half - line);
-    g_kept[m.view & 1] = true;
+    // One picture until now: it is still there where the other view's first one is to come
+    const auto copy_to_both = [&](GpuImage& from, int32_t from_x, int32_t to_x, int32_t w) {
+        w = std::min({w, width - to_x, int32_t(from.width) - from_x});
+        if (w <= 0) return;
+        transition(cb, g_both, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);  // a barrier: copies here may overlap
+        copy(cb, from, g_both, from_x, to_x, uint32_t(w));
+    };
+    if (!g_kept) copy_to_both(src, 0, 0, width);
+    g_kept = true;
+    const int32_t line = std::clamp(int32_t(std::lround(m.line * float(width))), 0, width);
+    const int32_t from = std::clamp(int32_t(std::lround(m.from * float(width))), 0, width);
+    if (m.right) copy_to_both(src, from, line, width - line);
+    else copy_to_both(src, from, 0, line);
+    if (const int32_t gap = int32_t(std::lround(m.gap * float(full_gap))); gap > 0) {
+        const int32_t left = std::max(0, line - gap);
+        copy_to_both(g_black, 0, left, line + gap - left);
+    }
     copy(cb, g_both, src, 0, 0, src.width);
 }
 

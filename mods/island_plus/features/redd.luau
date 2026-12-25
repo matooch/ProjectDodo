@@ -182,7 +182,7 @@ return {
         -- which is a fake. The offer is read, never changed: only its sales are written here
         phone.app({
             name = "Redd",
-            icon = "Layout_MenuIcon_Bag", -- no fox among the game's; tools/icon.py makes one of a picture
+            icon = "Layout_NpcIcon_fox",
             color = { 178, 110, 64 },
             page = function(column)
                 if not ctx.settings.redd_app then

@@ -80,7 +80,8 @@ the buttons for pockets, phone or talk gets nothing. Whoever is leader has all o
 
 So when apart, each player would be the leader of their own place, and pockets, phone, storage and decorating should follow.
 Seen for pockets and phone, with the same resident twice; storage and decorating are a guess from that.
-**When both are in one place, player 2 is still a follower** without pockets. This way does not change that.
+**When both are in one place, player 2 is a follower** without pockets or phone, as in the normal game. Settled: the user
+accepts this (25 December 2026). Apart, each is the leader of their own place.
 
 ## The holes
 

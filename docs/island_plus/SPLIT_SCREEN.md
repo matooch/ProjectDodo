@@ -38,3 +38,30 @@ and `nvn_vk.cpp`. It checks that the game is 3.0.3 and stays off otherwise.
 | `NX_SPLIT_PULL=1` | leaves the game's pull-back count alone |
 
 In an input script an item with a 2 in front (`4400:2A`) is the second controller's (`runtime/src/hle_hid.cpp`).
+
+## Measured (RTX 3090, 120 fps game, no window, 8 to 10 seconds each, both players on the island at night in winter)
+
+| | frames a second (lowest to highest of 60) | replay | game's main thread |
+|---|---|---|---|
+| on, near: one picture | 120.0 (120 to 120) | 3.83 ms | 3.74 ms |
+| on, 300 units apart | 120.0 (120 to 120) | 3.77 ms | 4.25 ms |
+| on, 850 apart | 120.0 (119 to 121) | 3.34 ms | 4.12 ms |
+| on, far apart, both running | 120.0 (116 to 121) | 3.47 ms | 4.15 ms |
+| off, near | 120.0 (120 to 120) | 4.07 ms | 3.91 ms |
+| off, main player at the far place | 120.0 (120 to 120) | 2.90 ms | 3.58 ms |
+| off, running | 120.0 (120 to 120) | 3.41 ms | 3.83 ms |
+
+Milliseconds are processor time for each frame, of 8.3. So each player gets 60 pictures a second. Two views cost about half a
+millisecond on the main thread, and two worker threads go from about 1 ms to 2 or 3. The highest possible rate was not found:
+the display's tick holds the game at 120. Built-in Radeon: 34 to 44 frames a second in the 120 fps game, 30 in the 30 fps one.
+
+## Not done, or not known
+
+- The clock, the map and the phone sign sit in the corners, which two views cut off.
+- The change between one picture and two is a hard cut.
+- Temporal antialiasing, upscaling and frame generation are not switched off by the setting. They use the frame before, which is
+  the other player's: leave them off. Not tried together.
+- Only two views: a third or fourth player has none.
+- A tree in front of a player hides them more easily, as a view is only half as wide.
+- Not tried: a real window and two real controllers, fishing, visitors' and online sessions, day, rain, and 30 minutes of play.
+- Whether taking turns changes what the game does near its camera (which animals appear, sounds) was not looked into.

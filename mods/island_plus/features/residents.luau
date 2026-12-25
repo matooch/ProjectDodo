@@ -221,7 +221,9 @@ local function open(page)
         onPick = function(one, mine)
             local texts, what = choices(one)
             local text = if #texts == 1 then "There is no place left. Somebody has to leave first."
-                else `{one.name}: a house goes on the nearest clear ground, a guest walks about by day.`
+                elseif what[1] == "live" then `{one.name}'s house goes on the nearest clear ground. A guest only walks about by day.`
+                elseif what[1] == "home" then `{one.name} is your guest. Ten villagers live here, so there is no house to give.`
+                else `Ten villagers live here, but {one.name} can be a guest who walks about by day.`
             screen.choose({ text = text, choices = texts }, function(index)
                 if index and what[index] then
                     mine:close()

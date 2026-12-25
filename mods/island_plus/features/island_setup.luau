@@ -51,9 +51,15 @@ local function setup(ctx)
     end
 
     local seen = false -- since it was asked to open: a screen also closes when the player was too busy for it to open
+    local confirmButton
     view = screen.new({
         onOpen = function()
             table.clear(chosen)
+            -- The cursor starts on Confirm: the screen opens by itself, maybe under a player who is still pressing A
+            -- through the game's messages, and A on a choice would change the island
+            if confirmButton and ctx.active() then
+                view:focus(confirmButton)
+            end
         end,
         -- closed with B: it does not come back by itself
         onClose = function()
@@ -92,7 +98,7 @@ local function setup(ctx)
                     list:text(entry.info, { size = 28, color = INK, alpha = 0.7, width = 1100, wrap = true })
                 end
             end
-            column:button({ text = "Confirm", width = 400, onPress = confirm })
+            confirmButton = column:button({ text = "Confirm", width = 400, onPress = confirm })
         end,
     })
 

@@ -6,9 +6,11 @@
 #include <cmath>
 #include <cstdio>
 #include <random>
+#include <tuple>
 #include <utility>
 
 #include "nvn_frame_cap.h"
+#include "nvn_keep_speed.h"
 #include "nvn_slow_presents.h"
 #include "vblank_rate.h"
 
@@ -386,6 +388,41 @@ void vblanks_measured_again() {
 
 }  // namespace
 
+// A game whose steps take `step` ns, and `draw` more with a picture, on a schedule of `asked`: its speed and the part of
+// the frames that is drawn, over ten seconds. `shown`: how long a frame lasts on the display it waits for.
+std::pair<double, double> keep_speed(uint64_t asked, uint64_t step, uint64_t draw, uint64_t shown, int* most = nullptr) {
+    nx::nvn::Schedule schedule;
+    nx::nvn::LateFrames late;
+    uint64_t now = 1'000'000'000, vblank = now, steps = 0, drawn = 0;
+    const uint64_t from = now;
+    int row = 0;
+    while (now - from < 10'000'000'000) {
+        schedule.step(now, asked);
+        const bool drop = late.drop(schedule.behind(), asked);
+        now += step + (drop ? 0 : draw);
+        if (!drop) now = vblank = std::max(now, vblank + shown), drawn++;
+        steps++, row = drop ? row + 1 : 0;
+        if (most) *most = std::max(*most, row);
+    }
+    return {double(steps) * double(asked) / double(now - from), double(drawn) / double(steps)};
+}
+
+void speed_kept() {
+    constexpr uint64_t asked = 1'000'000'000 / 120, display = 100'000'000'000 / 11988;
+    int most = 0;
+    auto [speed, drawn] = keep_speed(asked, 4'000'000, 2'000'000, display);  // in time, at 119.88 Hz: every frame
+    EXPECT(drawn == 1 && speed > 0.998);
+    std::tie(speed, drawn) = keep_speed(asked, 4'000'000, 5'600'000, 0);  // 9.6 ms: a quarter is left out
+    EXPECT(speed > 0.995 && speed < 1.005 && drawn > 0.7 && drawn < 0.8);
+    std::tie(speed, drawn) = keep_speed(asked, 7'000'000, 9'000'000, 0, &most);  // the most that can be made up for
+    EXPECT(speed > 0.88 && most == 3);
+    std::tie(speed, drawn) = keep_speed(asked, 12'000'000, 9'000'000, 0, &most);  // too slow without pictures: some still come
+    EXPECT(speed < 0.7 && drawn > 0.24 && most == 3);
+    nx::nvn::Schedule schedule;  // a load is not made up for
+    schedule.step(1'000'000'000, asked), schedule.step(4'000'000'000, asked);
+    EXPECT(schedule.behind() == 0);
+}
+
 int main() {
     cap_does_nothing();
     cap_holds();
@@ -397,6 +434,7 @@ int main() {
     slow_presents();
     vblanks_as_before();
     vblanks_measured_again();
+    speed_kept();
     if (!g_failed) std::printf("pacing_test: ok\n");
     return g_failed != 0;
 }

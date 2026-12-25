@@ -374,7 +374,7 @@ return {
 
         local asked = 0
         game.onFrame(function()
-            calm = if construction.isFree() then calm + 1 else 0
+            calm = if construction.wasFree() then calm + 1 else 0
             away = away and calm > 0 -- until the island is loaded again
             if calm < CALM then
                 return

@@ -10,6 +10,7 @@
 --   finishAll()     all of them, and loads the island again: how many
 --   reload()        loads the island again where the player stands: false when it cannot now
 --   settle()        once the island is back, buildings that came can be walked against, and those that went no longer (reload does it)
+--   wasFree()       the same, looked at once a frame
 --   isFree()        whether the player just stands or walks on the island, with nothing else going on
 --   housesPending(), finishHouse(index)   the same for the players' houses, by the house's number, 0 to 7
 --   room(kind)      free entries left of the 47, how many of BRIDGE or SLOPE stand (sites too)
@@ -242,6 +243,19 @@ function construction.isFree()
     return state == "wait" or state == "move" or state == "turn"
 end
 
+-- The same, looked at once a frame however many ask: for what waits until the player has been free for a while
+local isKnownFree
+game.onFrame(function()
+    isKnownFree = nil
+end)
+
+function construction.wasFree()
+    if isKnownFree == nil then
+        isKnownFree = construction.isFree()
+    end
+    return isKnownFree
+end
+
 function construction.reload()
     local me = acnh.player()
     if not me or acnh.stage() ~= "MainField" then
@@ -311,7 +325,7 @@ local CALM = 45 -- frames the player has been free, so no scene is about to go o
 function construction.setup(ctx)
     local calm = 0
     game.onFrame(function()
-        if not ctx.settings.construction_instant or not ctx.active() or not construction.isFree() then
+        if not ctx.settings.construction_instant or not construction.wasFree() or not ctx.active() then
             calm = 0
             return
         end

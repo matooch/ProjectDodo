@@ -23,6 +23,7 @@ void split_allow(const SplitMark& m);     // replay thread, before gpu_submit
 // pass open). It lays both views under the corners the game draws its clock, map and signs in.
 bool split_scene_done(const std::string& fragment_shader);
 void split_before_ui(VkCommandBuffer cb, GpuImage& screen);
+void split_undrawn(bool on);  // game thread: the step that begins (true) or has ended is not drawn (nvn_keep_speed.cpp)
 SplitMark split_present();  // game thread, each present: the frame presented now. The next one gets the other view
 bool split_marked(const SplitMark& m);  // replay thread: whether split_compose has anything to do
 // The view's part of `src` is kept, and `src` becomes both views side by side (no pass open).

@@ -10,7 +10,7 @@ return function(ctx, act)
     local pending, told
     local calm = 0
     game.onFrame(function()
-        calm = if construction.isFree() then calm + 1 else 0
+        calm = if construction.wasFree() then calm + 1 else 0
         if calm < CALM or not ctx.active() then
             return
         end

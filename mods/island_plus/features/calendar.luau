@@ -342,8 +342,9 @@ function calendar.setup(ctx)
         end
     end)
 
+    local isPlayed = false -- isOn() in this frame: the game asks many times in each
     types.CalendarGate.isOpen:after(function(_, label, _, open)
-        return if open and isOn() and isClosed(label:text()) then false else nil
+        return if open and isPlayed and isClosed(label:text()) then false else nil
     end)
 
     types.DateRange.isOutside:replace(function(original)
@@ -352,8 +353,14 @@ function calendar.setup(ctx)
     end)
 
     local birthdaysOf = 0 -- how many residents the villagers' birthdays were set for; 0: they are the game's
+    local frame = 0
     game.onFrame(function()
         started = true
+        isPlayed = isOn()
+        frame += 1
+        if frame % 8 ~= 1 then
+            return -- it takes a while to look at every resident
+        end
         if tooMany and acnh.player() then
             local me = acnh.me()
             local away = me:flag("PastDaysFromLastPlay")

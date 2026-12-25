@@ -354,6 +354,7 @@ void clears_flush(VkCommandBuffer cb);  // outside a pass: the pending clears in
 void clears_begin_submit();
 void clears_log();
 bool pass_open();  // a render pass is being recorded
+void keep_speed_present(uint64_t asked);  // game thread, each present: how long a frame lasts (nvn_keep_speed.cpp)
 // Render pass and framebuffer objects instead of dynamic rendering (nvn_renderpass.cpp, NX_RENDER_PASS_OBJECTS; always
 // on a device without dynamic rendering, such as the Adreno 6xx's own Vulkan 1.1 driver).
 bool render_pass_objects();

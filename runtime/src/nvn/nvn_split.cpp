@@ -71,6 +71,7 @@ uint64_t g_frame_no = 0;   // presents so far: the frame the game works on now
 SplitMark g_marks[8];      // by frame
 bool g_apart = false;      // two pictures now
 uint64_t g_camera_frame = ~0ull;
+bool g_undrawn = false;    // the step the game is in is not drawn
 
 // Which present shows a camera: the game draws a frame while it already works on the next.
 int lag() {
@@ -257,14 +258,16 @@ void apply_camera(CPU& c, uint64_t address, Fn original, int) {
 
     give_back(camera);  // the second of the frame's two calls
     const Vec pos = ld<Vec>(camera + 0x290), at = ld<Vec>(camera + 0x2a8);
-    const bool first = g_camera_frame != g_frame_no;
-    g_camera_frame = g_frame_no;
+    // A step that is not drawn makes the camera anew for the picture that was to come: the same view's
+    const uint64_t frame = g_frame_no - (g_undrawn && g_frame_no ? 1 : 0);
+    const bool first = g_camera_frame != frame;
+    g_camera_frame = frame;
     const bool two = follow(camera, pos, at, first);
     const bool whole = two && g_change.wide == 1;
     SplitMark mark;
     Vec use_pos = pos, use_at = at;
-    if (two) view_now(whole ? 0 : g_frame_no & 1, use_pos, use_at, mark);
-    g_marks[g_frame_no % 8] = mark;
+    if (two) view_now(whole ? 0 : frame & 1, use_pos, use_at, mark);
+    g_marks[frame % 8] = mark;
     static int states[9] = {};  // to log each change of a player's or the camera's state
     bool changed = states[8] != get_at<int32_t>(camera + 0x410);
     states[8] = get_at<int32_t>(camera + 0x410);
@@ -466,6 +469,8 @@ SplitMark mark_shown() {
 }
 
 }  // namespace
+
+void split_undrawn(bool on) { g_undrawn = on; }
 
 SplitMark split_present() {
     if (!on()) return {};

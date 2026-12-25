@@ -212,6 +212,9 @@ local function setup(ctx)
                 return -- the clock has to let the shop close first
             end
         end
+        if frame % 5 ~= 0 then
+            return -- who is home changes with the hour and with the doors
+        end
         local one = if acnh.player() then here() else nil
         if not one then
             decided, isDecorating, wereHere, isDecorated = nil, false, false, false

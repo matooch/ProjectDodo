@@ -128,6 +128,7 @@ function clock.setup(ctx)
         end
     end)
 
+    local frame = 0
     game.onFrame(function()
         setShopsOpen(ctx.settings.clock_shops and ctx.active())
 
@@ -138,6 +139,10 @@ function clock.setup(ctx)
                 game.clock(false)
             end
             return
+        end
+        frame += 1
+        if running and frame % 6 ~= 0 then
+            return -- often enough to stop and go on
         end
         if not running and not (ctx.active() and acnh.player()) then
             return -- day 1 is in the player's own time

@@ -15,7 +15,8 @@ local DOOR = vector.create(160, 0, 200) -- where one comes in there
 local DESKS = 160 -- between the two desks: Isabelle's is on the right
 local PHONE_LEFT, PHONE_RIGHT, PHONE_FRONT = 176, 192, 174 -- where one stands at the telephone on it: x from, to, z up to
 local CHECK = 30 -- frames between two looks at who is outdoors
-local STAYS = 30 -- frames a player stands or sits there first
+local EVERY = 5 -- frames between two looks at where the player is
+local STAYS = 6 -- of those looks a player stands or sits there first
 
 -- The game has no pajamas for Isabelle, and the players' do not fit. These do: loungewear in four colors, and sandals to go
 -- with them. No lace shorts (BottomsTexPantsHotLace): Isabelle has no model for that shape and would have no bottoms on
@@ -125,11 +126,14 @@ return {
 
         local frame, stayed, place = 0, 0, nil
         game.onFrame(function()
+            frame += 1
+            if frame % EVERY ~= 0 then
+                return
+            end
             local player = acnh.player()
             if not player then
                 return
             end
-            frame += 1
             if frame % CHECK == 0 then
                 lookAtPlayers()
             end

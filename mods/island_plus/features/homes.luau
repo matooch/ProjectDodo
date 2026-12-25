@@ -65,7 +65,7 @@ return {
         end)
 
         game.onFrame(function()
-            calm = if construction.isFree() then calm + 1 else 0
+            calm = if construction.wasFree() then calm + 1 else 0
             if visit.villager and isHome() then
                 visit.there = true
             end

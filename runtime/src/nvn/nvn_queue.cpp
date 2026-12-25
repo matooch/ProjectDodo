@@ -644,6 +644,7 @@ void QueuePresentTexture(CPU& c) {
             next_slot ^= 1;
         }
         uint64_t p0 = plat::monotonic_ns();
+        keep_speed_present(uint64_t(std::max(w->interval, 1)) * tick_period_ns());
         pace_present(w->interval);
         t_paced = plat::monotonic_ns() - p0;
     }

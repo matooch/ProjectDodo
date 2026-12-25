@@ -1,8 +1,10 @@
--- Choose who is at the campsite, from every villager, without amiibo. An app in the NookPhone.
+-- Choose who is at the campsite, from every villager, without amiibo. An app in the NookPhone. The island is loaded
+-- again, and they are in the tent.
 local acnh = require("@acnh")
 local screen = require("@acnh/screen")
 local phone = require("@acnh/phone")
 local picker = require("./villager_picker")
+local at_load = require("./at_load")
 
 local BUILT = "CampSiteBuilt" -- EventFlagsLandParam
 local CALLED = "AmiiboCampSiteCall" -- the game's "called one today", which setting a camper sets
@@ -15,7 +17,7 @@ local types = acnh.define({
     },
 })
 
-local active
+local active, queue
 
 local function invite(one)
     local id = mem.temp(4)
@@ -25,6 +27,11 @@ local function invite(one)
     local before = acnh.flag(CALLED)
     local done = types.IslandPlusCamp.setVisitor(acnh.land().NpcCamp._address, id)
     acnh.setFlag(CALLED, before) -- so that it can be done again today
+    if done then
+        for _, resident in acnh.players() do
+            resident:setFlag("CampFirstTalk", 0) -- a new face: as the amiibo call does
+        end
+    end
     return done
 end
 
@@ -58,8 +65,7 @@ local function open(page)
                     end
                     mine:close()
                     phone.close()
-                    screen.toast(if invite(one) then `{one.name} is at the campsite. Go and see the tent.`
-                        else `{one.name} could not come.`, 4)
+                    queue(one.id)
                 end)
             end,
         })
@@ -73,6 +79,19 @@ return {
     },
     setup = function(ctx)
         active = ctx.active
+        local came
+        queue = at_load.queue(ctx, "camper", {
+            apply = function(id)
+                local one = picker.find(id)
+                came = one and invite(one)
+            end,
+            done = function(id)
+                local one = picker.find(id)
+                if one then
+                    screen.toast(if came then `{one.name} is at the campsite.` else `{one.name} could not come.`, 4)
+                end
+            end,
+        })
         if ctx.settings.camper_app then
             phone.app({ name = "Campers", icon = picker.icon("cat23"), color = { 90, 170, 110 }, open = open })
         end

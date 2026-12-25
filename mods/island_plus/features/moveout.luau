@@ -1,12 +1,16 @@
--- Ask a villager to leave: they are gone at once, as the game's own day change takes one away, with the island's memory
--- of them kept. An app in the NookPhone.
+-- Ask a villager to leave: the island is loaded again and they are gone, taken away as the game's own day change takes
+-- one, with the island's memory of them kept, their house empty and its plot free. An app in the NookPhone.
 local acnh = require("@acnh")
 local screen = require("@acnh/screen")
 local phone = require("@acnh/phone")
 local picker = require("./villager_picker")
+local at_load = require("./at_load")
 
 local ANIMAL = 0x13230 -- a SaveAnimal
 local VOLUNTARY = 1 -- the archive's reason for one who chose to go
+local HOUSE, HOUSES = 0x12e8, 10 -- a SaveNpcHouse
+local HOUSE_ID = 9 -- the structure of villager house 0, the others follow
+local FIELDS, MAIN_FIELD = 0x509d040, 0x38 -- the field manager; its main island
 
 local types = acnh.define({
     IslandPlusMoveOut = {
@@ -15,38 +19,69 @@ local types = acnh.define({
             remember = "0x26dc85c void(ptr villagers, ptr animal)", -- into MoveOutAnimal, for letters and visits
             archive = "0x26e0740 void(ptr villagers, ptr animal, u32 reason)", -- NpcArchive: date, reason, players
             construct = "0x258abb0 void(ptr animal)", -- an empty one
+            removeStructure = "0x1261f00 void(ptr structures, u32 index)", -- of the island that runs; it is saved
         },
     },
 })
 
-local active
+local active, queue
 local blank -- ANIMAL zeros
 
--- The plot of the villager at `index` after they left. The one place to swap for another way of clearing it
-local function clearPlot(index)
-    print(`island_plus: the plot of villager {index} is left to the game`)
+local function houseOf(index)
+    local list = acnh.land().NpcHouseList.HouseList
+    for h = 0, HOUSES - 1 do
+        if list[h].NpcList[0] == index then
+            return h
+        end
+    end
+    return nil
 end
 
--- Their actor stays until the place they are in is loaded again, with nothing saved behind it: put out of the way
--- until then, so that nobody talks to it
-local gone, goneIn = {}, nil
-local function hide()
-    if next(gone) == nil then
-        return
-    elseif acnh.stage() ~= goneIn then
-        table.clear(gone)
-        return
-    end
-    for _, npc in acnh.actors("NpcActor") do
-        if gone[string.match(npc.name:text(), "^[^/]+")] then
-            npc.body.position = vector.create(0, -10000, 0)
+-- The plot of villager house `house` becomes free ground: its structure goes. The one place to swap for another way
+local function clearPlot(house)
+    local structures = acnh.land().MainField.MainFieldStructure.StructureList
+    local fields = mem.read("u64", game.base + FIELDS)
+    local field = mem.read("u64", fields + MAIN_FIELD)
+    for i = 0, 46 do
+        if structures[i].StructureIndexUniqueID == HOUSE_ID + house then
+            types.IslandPlusMoveOut.removeStructure(mem.read("u64", field + 0x148 + 8), i)
+            return
         end
     end
 end
 
-local function remove(villager)
+-- An unused house over the one they leave
+local function emptyHouse(house)
+    local list = acnh.land().NpcHouseList.HouseList
+    local left = list[house]
+    for h = 0, HOUSES - 1 do
+        if h ~= house and list[h].NpcList[0] < 0 and list[h].HouseStatus.Enum == 0 then
+            mem.copy(left._address, list[h]._address, HOUSE)
+            return
+        end
+    end
+    -- all ten are lived in: only nobody's
+    left.NpcList[0], left.NpcList[1], left.HouseStatus.Enum = -1, -1, 0
+end
+
+local function find(id)
+    for _, villager in acnh.villagers() do
+        if villager.id == id then
+            return villager
+        end
+    end
+    return nil
+end
+
+-- At a load
+local function remove(id)
+    local villager = find(id)
+    if not villager then
+        return
+    end
     local npcs = acnh.land().Npc.NpcVillager
     local animal, index = villager.save._address, villager.index
+    local house = houseOf(index)
     types.IslandPlusMoveOut.remember(npcs._address, animal)
     types.IslandPlusMoveOut.archive(npcs._address, animal, VOLUNTARY)
     blank = blank or mem.alloc(ANIMAL)
@@ -62,11 +97,9 @@ local function remove(villager)
     if npcs.NewestVillagerIndex == index then
         npcs.NewestVillagerIndex = -1
     end
-    clearPlot(index)
-    if acnh.stage() ~= goneIn then
-        table.clear(gone)
+    if house then
+        emptyHouse(house)
     end
-    gone[villager.id], goneIn = true, acnh.stage()
 end
 
 -- The phone's `page`: what the app shows is over it
@@ -94,13 +127,7 @@ local function open(page)
                 end
                 mine:close()
                 phone.close()
-                -- who lives there now, not when the list was made
-                for _, villager in acnh.villagers() do
-                    if villager.id == one.id then
-                        remove(villager)
-                        return screen.toast(`{one.name} has left the island.`, 4)
-                    end
-                end
+                queue(one.id)
             end)
         end,
     })
@@ -113,7 +140,20 @@ return {
     },
     setup = function(ctx)
         active = ctx.active
-        game.onFrame(hide)
+        queue = at_load.queue(ctx, "moveout", {
+            apply = remove,
+            before = function(id)
+                local villager = find(id)
+                local house = villager and houseOf(villager.index)
+                if house then
+                    clearPlot(house)
+                end
+            end,
+            done = function(id)
+                local one = picker.find(id)
+                screen.toast(`{one and one.name or id} has left the island.`, 4)
+            end,
+        })
         if ctx.settings.moveout_app then
             phone.app({ name = "Goodbyes", icon = picker.icon("dog00"), color = { 220, 130, 90 }, open = open })
         end

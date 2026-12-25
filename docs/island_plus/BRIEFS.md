@@ -256,7 +256,8 @@ Tried in the game before this was written (3.0.3):
   Left out, the room loads and Tom Nook works as always.
 - A stage change to the same room (`homes_game.go`) places both again, with the game's own fade. That is the call.
 - Outfits are rows of `NpcSpClothSetParam` (0 summer, 1 winter). The game has no pyjamas for Isabelle, and the players' pyjama
-  tops have no model that fits: nothing is worn then. The players' loungewear shirt and shorts, slippers and nightcap do fit.
+  tops have no model that fits: nothing is worn then. The players' loungewear shirt and shorts fit, and so do the bordered
+  sandals. The lace shorts do not show, and there is no nightcap among the user's items.
 
 Holes and what is done about each:
 

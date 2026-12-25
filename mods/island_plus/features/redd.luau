@@ -1,7 +1,8 @@
 -- Redd every day (brief S17, D18). On each new day his four artworks are filled again from what the museum lacks
 -- (fakes stay, at least one genuine), the count left, the sold marks and each player's purchase of the day are reset.
--- redd_visit is off: it brings Redd on foot, but talking to him has not been tried. His ship takes the week's one
--- visitor slot (10 in SaveVisitorNpc), so it cannot stand beside another visitor.
+-- redd_visit is off: the flag brings Redd on foot beside the day's visitor, but he cannot be talked to (A does nothing
+-- where it talks to a villager), so nothing is sold. His ship takes the week's one visitor slot (10 in
+-- SaveVisitorNpc), so it cannot stand beside another visitor.
 local acnh = require("@acnh")
 local tables = require("@acnh/tables")
 local money = require("./money")
@@ -38,8 +39,8 @@ return {
     title = "Redd",
     settings = {
         { "redd_art", true, name = "New art every day", info = "Redd's four artworks change daily; one the museum lacks" },
-        { "redd_visit", false, name = "Redd walks the island (not tested)",
-            info = "Daily, beside the day's visitor, without his ship; buying from him is not tested" },
+        { "redd_visit", false, name = "Redd walks the island (no talking)",
+            info = "Daily, beside the day's visitor. He cannot be talked to and his ship does not come" },
     },
     setup = function(ctx)
         -- The offer of a date of the game's: picked once, written each time

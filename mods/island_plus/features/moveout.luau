@@ -4,9 +4,11 @@ local acnh = require("@acnh")
 local screen = require("@acnh/screen")
 local phone = require("@acnh/phone")
 local picker = require("./villager_picker")
-local at_load = require("./at_load")
+local when_free = require("./when_free")
+local land_write = require("./land_write")
 
 local ANIMAL = 0x13230 -- a SaveAnimal
+local VILLAGERS = 0x1e3388 -- SaveNpcVillager
 local VOLUNTARY = 1 -- the archive's reason for one who chose to go
 local HOUSE, HOUSES = 0x12e8, 10 -- a SaveNpcHouse
 local HOUSE_ID = 9 -- the structure of villager house 0, the others follow
@@ -73,7 +75,6 @@ local function find(id)
     return nil
 end
 
--- At a load
 local function remove(id)
     local villager = find(id)
     if not villager then
@@ -100,6 +101,8 @@ local function remove(id)
     if house then
         emptyHouse(house)
     end
+    land_write.changed(npcs._address, VILLAGERS)
+    land_write.changed(acnh.land().NpcHouseList._address, HOUSE * HOUSES)
 end
 
 -- The phone's `page`: what the app shows is over it
@@ -140,20 +143,19 @@ return {
     },
     setup = function(ctx)
         active = ctx.active
-        queue = at_load.queue(ctx, "moveout", {
-            apply = remove,
-            before = function(id)
-                local villager = find(id)
-                local house = villager and houseOf(villager.index)
-                if house then
-                    clearPlot(house)
-                end
-            end,
-            done = function(id)
-                local one = picker.find(id)
-                screen.toast(`{one and one.name or id} has left the island.`, 4)
-            end,
-        })
+        queue = when_free(ctx, function(id)
+            local villager = find(id)
+            if not villager then
+                return nil
+            end
+            local house = houseOf(villager.index)
+            if house then
+                clearPlot(house)
+            end
+            remove(id)
+            local one = picker.find(id)
+            return `{one and one.name or id} has left the island.`
+        end)
         if ctx.settings.moveout_app then
             phone.app({ name = "Goodbyes", icon = picker.icon("dog00"), color = { 220, 130, 90 }, open = open })
         end

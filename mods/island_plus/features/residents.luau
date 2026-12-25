@@ -1,4 +1,4 @@
--- Any villager moves in at once, while fewer than ten live here: a phone app. They take a free place among the save's ten
+-- Any villager moves in at once, while fewer than ten live here, or stays as a guest (guests.luau): a phone app. They take a free place among the save's ten
 -- as one who said yes in the campsite does, their plot is put on clear ground by the player (or a free plot is taken),
 -- and the night that builds their house is run for that house alone.
 local acnh = require("@acnh")
@@ -10,10 +10,12 @@ local land_write = require("./land_write")
 local ground = require("./terrain_game")
 local tiles = require("./terrain_tiles")
 local camper = require("./camper")
+local guests = require("./guests")
 
 local PLACES = 10 -- SaveAnimal and SaveNpcHouse of the save
 local VILLAGERS = 0x1e3388 -- SaveNpcVillager
 local HOUSE, HOUSE_ID = 0x12e8, 9 -- a SaveNpcHouse; the structure of villager house 0, the others follow
+local NPC_MGR = 0x52fe348 -- who is where today
 local FAR = 40 -- cells from the player where a plot may be
 
 local types = acnh.define({
@@ -28,6 +30,7 @@ local types = acnh.define({
             sold = "0x2a61a20 void(u32 index)",
             -- The day change's part for one house: the house stands when who lives in it has MoveInCompletion
             night = "0x26caf90 void(ptr house, DayChange* change, u32 index)",
+            today = "0x209f990 void(ptr manager, s32 zero)", -- who lives here into who is where today, as on loading
             place = "0x2959250 bool(ptr island, ptr row)",
         },
     },
@@ -37,7 +40,12 @@ local MoveIn = types.IslandPlusMoveIn
 -- A row of the island's structures
 local ROW, ROW_VTABLE, CELL_VTABLE = 0x28, 0x499ce20, 0x47f9750
 
-local active, queue
+local active, queue, settings
+
+-- Whether villagers can be guests: once the hotel is open the game chooses them
+local function allowed()
+    return settings.residents_guests and guests.isOurs()
+end
 
 local function living()
     local found, count = {}, 0
@@ -145,39 +153,81 @@ local function moveIn(id)
     land_write.changed(npcs, VILLAGERS)
     land_write.changed(house._address, HOUSE)
     camper.leave(one)
+    guests.sendHome(one)
+    MoveIn.today(game.base + NPC_MGR, 0)
     return `{one.name} lives here now.`
+end
+
+-- What the player chose for a villager, once they are free: { what, id }
+local function act(chosen)
+    local what, id = table.unpack(chosen)
+    local one = picker.find(id)
+    if what == "live" then
+        return moveIn(id)
+    elseif what == "visit" then
+        return if guests.invite(one) then `{one.name} is on the island as your guest.` else `{one.name} could not come.`
+    end
+    guests.sendHome(one)
+    return `{one.name} has gone home.`
+end
+
+-- What can be done with `one`: buttons and what each does
+local function choices(one)
+    local _, count = living()
+    local visiting, visitors = guests.list()
+    local texts, what = {}, {}
+    local function add(text, name)
+        table.insert(texts, text)
+        table.insert(what, name)
+    end
+    if count < PLACES then
+        add("Move in", "live")
+    end
+    if allowed() then
+        if visiting[one.id] then
+            add("Send home", "home")
+        elseif visitors < guests.LIMIT then
+            add("Be a guest", "visit")
+        end
+    end
+    add("Cancel", nil)
+    return texts, what
 end
 
 -- The phone's `page`: what the app shows is over it
 local function open(page)
     local here, count = living()
+    local visiting, visitors = guests.list()
     local problem = if not active() then "Island Plus starts on your island's second day."
-        elseif acnh.stage() ~= "MainField" then "Go to where the house shall stand first."
-        elseif count >= PLACES then "Ten villagers live here. One has to leave first."
+        elseif acnh.stage() ~= "MainField" then "Go outside first, to where the house shall stand."
+        elseif count >= PLACES and not allowed() then "Ten villagers live here. One has to leave first."
         else nil
     if problem then
         phone.close()
         screen.toast(problem)
         return
     end
-    local others = {}
+    local first, others = {}, {}
     for _, one in picker.all() do
         if not here[one.id] then
-            table.insert(others, one)
+            table.insert(if visiting[one.id] then first else others, one)
         end
     end
+    table.move(others, 1, #others, #first + 1, first) -- the guests who are here come first
     picker.open({
         over = page,
-        title = `Who moves in? ({count} of {PLACES})`,
-        list = others,
+        title = `Residents {count} of {PLACES}` .. if allowed() then `, guests {visitors} of {guests.LIMIT}` else "",
+        list = first,
         onPick = function(one, mine)
-            screen.confirm({ text = `Shall {one.name} live here? The house goes on the nearest clear ground.` }, function(yes)
-                if not yes then
-                    return
+            local texts, what = choices(one)
+            local text = if #texts == 1 then "There is no place left. Somebody has to leave first."
+                else `{one.name}: a house goes on the nearest clear ground, a guest walks about by day.`
+            screen.choose({ text = text, choices = texts }, function(index)
+                if index and what[index] then
+                    mine:close()
+                    phone.close()
+                    queue({ what[index], one.id })
                 end
-                mine:close()
-                phone.close()
-                queue(one.id)
             end)
         end,
     })
@@ -187,12 +237,15 @@ return {
     title = "Residents",
     settings = {
         { "residents_app", true, name = "Choose who moves in", info = "A NookPhone app. A change needs a restart" },
+        { "residents_guests", true, name = "Guests beside the ten residents",
+            info = "Up to 8 who walk about by day. Until your hotel is open, which has its own guests" },
     },
     setup = function(ctx)
-        active = ctx.active
-        queue = when_free(ctx, moveIn)
+        active, settings = ctx.active, ctx.settings
+        guests.setup(ctx)
+        queue = when_free(ctx, act)
         if ctx.settings.residents_app then
-            phone.app({ name = "Move in", icon = picker.icon("rbt19"), color = { 110, 150, 210 }, open = open })
+            phone.app({ name = "Residents", icon = picker.icon("rbt19"), color = { 110, 150, 210 }, open = open })
         end
     end,
 }

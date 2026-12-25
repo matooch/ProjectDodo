@@ -46,7 +46,25 @@ move the home, take it away. The game side is `special_homes_game.luau`.
   none left (six residents and both homes) it takes the tent from the pockets and puts it nowhere. So a resident without
   a house then gets room at once: the twins' home goes first, then Isabelle's. That is done also when the app is switched off,
   but not without the mod, nor in an online session: take a home away first if a seventh resident is to move in then.
-- **Nobody lives in them yet.** The people of a room are chosen by the game's NPC manager. What was found: an event action
-  makes any NPC at a place (0xbb0e60: a label, a kind, position and angle, then 0x201d110(manager, that, 0, 1); the manager is at
-  +0x175a0 of what 0x4ab3968 leads to). Not tried in a house, nor what they would do and say there, nor keeping them out
-  of the shop and the office meanwhile.
+- **Nobody lives in Isabelle's yet.** The twins do, at night: see below.
+
+## Timmy and Tommy at home (brief O12)
+
+`twins_home.luau`, with where they stand and what they say in `twins_rules.luau` (test: `tests/twins_test.luau`). While their home
+stands, `clock.mayClose` lets Nook's Cranny keep the game's hours. Who is home is decided as the player comes in, and stays so
+until the player leaves. Nothing is in the save.
+
+- **Making a character.** 0x201d110 of the event action belongs to the photo studio: its manager is missing in every other
+  stage, and calling it without one crashes. It ends in the maker of all actors, `ActorMgr` 0x6402e0(manager, from, parent's handle,
+  0), which works in any room. The parent is the stage's `NpcActorMgr`, the profile is 10.
+- **Who it is comes from the name**: `rcm/AIC:Special/AIF:AI_NPC_Rct` is Timmy, `rct/...` Tommy; the last part is how they behave.
+  `AI_NPC_Rct` does nothing indoors but wait and look at the player. `AI_NPC_Rcm` asks for flags of the story, so it is not used.
+- **Two at once**: nothing in the game stops a second Timmy. The feature makes them only when neither is in the room.
+- **What they do and say** is one event action, `NpcChangeAIState`, which names a state and a conversation. In their home it gets
+  `cBlockWander` (the walk of the villagers) and an ending of theirs that is a single message. The words are replaced as the message is
+  shown: 0x1aa33e4 has it as 16-bit text, with room for 2048. The second voice is the game's own small letters. Hooks of
+  these actions need `.run`, not `.start`: they are over at once.
+- **Is the shop closed?** The game's own answer, 0xfafca8, for `Market`. It counts Early Bird and Night Owl in, and says 1 for closed.
+- **While decorating** they are deleted (0x5fb3d0) and made again after it, where there is room then.
+- **No room**: two free spaces are looked for that can be walked to from the door; without them nobody shows.
+- Not there: sleeping, walking between shop and home, and a check for events that have them elsewhere.

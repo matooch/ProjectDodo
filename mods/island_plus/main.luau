@@ -20,7 +20,7 @@ local FEATURES = {
     "island_setup", "unlocks", "tools", "clock", "calendar", "catalog", "orders", "turnips", "bank", "tickets",
     "crafting", "island_look", "camper", "moveout", "tailor", "storage", "redd", "construction", "structures",
     "residents", "decorating", "terrain", "homes", "special_homes",
-    "twins_home",
+    "twins_home", "isabelle_home",
 }
 
 local loaded, entries = {}, { "Island Plus", { "force_start", false, name = "Start now", info = "Does not wait for the island's second day" } }

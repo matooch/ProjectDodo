@@ -48,11 +48,12 @@ move the home, take it away. The game side is `special_homes_game.luau`.
   none left (six residents and both homes) it takes the tent from the pockets and puts it nowhere. So a resident without
   a house then gets room at once: the twins' home goes first, then Isabelle's. That is done also when the app is switched off,
   but not without the mod, nor in an online session: take a home away first if a seventh resident is to move in then.
-- **Nobody lives in Isabelle's yet.** The twins do, at night: see below.
+- **Who lives there**: the twins and Isabelle, at night. See below.
 
 ## Timmy and Tommy at home (brief O12)
 
-`twins_home.luau`, with where they stand and what they say in `twins_rules.luau` (test: `tests/twins_test.luau`). While their home
+`twins_home.luau`, on `at_home.luau`, which has them and Isabelle at home; where they stand and what they say is in
+`at_home_rules.luau` (test: `tests/at_home_test.luau`). While their home
 stands, `clock.mayClose` lets Nook's Cranny keep the game's hours. Who is home is decided as the player comes in, and stays so
 until the player leaves. Nothing is in the save.
 
@@ -70,3 +71,21 @@ until the player leaves. Nothing is in the save.
 - **While decorating** they are deleted (0x5fb3d0) and made again after it, where there is room then.
 - **No room**: two free spaces are looked for that can be walked to from the door; without them nobody shows.
 - Not there: sleeping, walking between shop and home, and a check for events that have them elsewhere.
+
+## Isabelle at home (brief O13)
+
+`isabelle_home.luau`, on `at_home.luau`. Nothing is in the save.
+
+- **The empty desk.** The office makes Isabelle with the maker of all actors too (0x6402e0, `sza/AIC:Special/AIF:AI_NPC_Sza`). At
+  night that one call is left out and returns 0: the room loads, and Tom Nook does all of theirs.
+- **The call** is a stage change to the same room, with the call let through this time. It ends when the player is outdoors.
+- **Pajamas.** An outfit is a row of `NpcSpClothSetParam`: 0 and 1 are Isabelle's for the office. Each character of the game has
+  models for a few shapes of tops only, and a top of another shape is not worn at all: so the players' pajamas are out, and the
+  loungewear (`TopsTexTopTshirtsHRoomwear`, `BottomsTexPantsHalfRoomwear`) is in, with a nightcap and slippers. The row is set
+  each time Isabelle is made, to these or back: the morning announcement (stage `GrowUpTalk`) and the events read it as well.
+- **Asking.** `screen.confirm` has to hold the player, which the game refuses for one who sits (`chairSitdownWait`). So the question
+  comes at the telephone, by where the player stands; the stool only says so.
+- **Tom Nook needs Isabelle** for the introduction (`OfficeSzaIntroduction`, every player) and for the talk before the first evaluation
+  (`RcoHeardAboutEvaluationStart`, only for who founded the island). Until then Isabelle is at the desk at night too. No player is there
+  while the office loads, so that is looked at before.
+- **Events** that have Isabelle outdoors are noticed by an Isabelle being there.

@@ -211,5 +211,7 @@ is what the file says of itself.
 | `unlocks.luau` | Unlocks (S2): from day 2 every resident has the recipes, the tool ring, full pockets and the permits. Only "you may" flags are set |
 | `villager_picker.luau` | One screen to choose a villager, for the campsite and for saying goodbye: every villager with icon, name, species and personality |
 | `when_free.luau` | What camper and moveout do waits until the player is free, then loads the island again where they stand |
-| `special_homes.luau` | Homes for Isabelle and the twins: build, decorate, outside, move, take away. Isabelle does not live in hers yet |
-| `twins_home.luau`, `twins_rules.luau` | Timmy and Tommy are in their home while Nook's Cranny is closed (O12); the second is where they stand and what they say, without the game |
+| `special_homes.luau` | Homes for Isabelle and the twins: build, decorate, outside, move, take away. |
+| `at_home.luau`, `at_home_rules.luau` | Characters of the game in those homes: makes them, has them walk and say our lines; the second is where they stand and what they say, without the game |
+| `twins_home.luau` | Timmy and Tommy are in theirs while Nook's Cranny is closed (O12) |
+| `isabelle_home.luau` | Isabelle is in theirs from 21:00 to 6:00, in pajamas, and can be called to the office (O13) |

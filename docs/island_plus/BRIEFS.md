@@ -241,14 +241,15 @@ Decided (D20): Nook's Cranny closes at night while the twins have a home. The ph
 
 Test: enter at 21:50, 22:10, 3:00 and 8:10; be in the shop at 22:00 and in the home at 8:00; a full room; decorating
 with them there; two players; save, quit, restart in the home; the setting off; no home; the save without the mod.
-Out of scope: walking between shop and home, Isabelle (her office never closes, so she has no off hours; step 1 would serve her too).
+Out of scope: walking between shop and home, Isabelle (O13).
 *Done:* five nights in a row both are home while the shop is closed, and never in two places; they talk without selling; the
 shop works every morning; nothing of it is in the save.
 
 **O13 Isabelle at home at night.** Needs O8 (the home) and O12 (how the twins do it).
-*For the player:* from 21:00 to 6:00 Isabelle is at home, in pyjamas. Resident Services stays open with Tom Nook. Sit down at
-Isabelle's empty desk there and you are asked whether to call; on yes the room fades, and Isabelle is at the desk, in pyjamas,
-with everything that desk does. When you leave, Isabelle goes home again.
+*For the player:* from 21:00 to 6:00 Isabelle is at home, in pyjamas. Resident Services stays open with Tom Nook. Stand at the
+telephone on Isabelle's empty desk there and you are asked whether to call; on yes the room fades, and Isabelle is at the desk,
+in pyjamas, with everything that desk does. Who sits down at the desk is told about the telephone: the game lets no question open
+for a player who sits. When you leave, Isabelle goes home again.
 
 Tried in the game before this was written (3.0.3):
 - The office places Isabelle with one call of the actor maker (0x6402e0, `sza/AIC:Special/AIF:AI_NPC_Sza`, stage `IdrOffice01`).
@@ -263,13 +264,13 @@ Holes and what is done about each:
 |---|---|
 | The outfit rows are also read for the morning announcement and for events | Which clothes is decided at each making of Isabelle, never left changed |
 | Isabelle works at the countdown (31 December) and at fireworks | The event wins: with an Isabelle outdoors, nobody is at home and the office is the game's own |
-| Tom Nook introduces Isabelle on the first visit, and starts the island evaluation with Isabelle beside them | At the desk also at night until those are behind every player in the room |
+| Tom Nook introduces Isabelle on the first visit, and starts the island evaluation with Isabelle beside them | At the desk also at night until the introduction is behind every player who is there, and the evaluation behind the one who founded the island: the game has that scene for no one else |
 | Resident Services is still a tent, so Isabelle is not on the island | At home only once the game says Isabelle was heard by anyone (`SzaTaled1stTimeAnyPlayer`) |
 | No home was built, or it was taken away | At the desk day and night, as in the game |
 | 21:00 or 6:00 passes with the player inside | Nothing changes until the player leaves, as with the twins |
 | Called, and at home at the same time | Not possible to see: the call lasts until the player leaves the office |
 | The day begins at 5:00, home lasts until 6:00 | The announcement is a scene of its own and does not ask who is where |
-| The player says no | Not asked again before standing up |
+| The player says no | Not asked again before coming back to the telephone |
 | Two features change what characters at home say and do | One file for both, `at_home.luau`; the twins and Isabelle only say who, when and what |
 | Online | The game's own office, as the mod is not active |
 

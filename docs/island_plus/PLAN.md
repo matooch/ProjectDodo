@@ -4,7 +4,7 @@
 [BRIEFS.md](BRIEFS.md). Names and addresses come from the repo's 3.0.3 type maps, and what a function does is often
 inferred from its name. What has been tried in the running game is written in [DECORATING.md](DECORATING.md),
 [HOMES.md](HOMES.md), [PLAZA_AIRPORT.md](PLAZA_AIRPORT.md) and [SPLIT_SCREEN.md](SPLIT_SCREEN.md). Section 9 lists what
-is written.
+is written. Two proposals wait for a decision: [PLAYER_TWO.md](PLAYER_TWO.md) and [PRODUCTION.md](PRODUCTION.md).
 
 ## 1. Blockers
 
@@ -212,6 +212,8 @@ is what the file says of itself.
 | `unlocks.luau` | Unlocks (S2): from day 2 every resident has the recipes, the tool ring, full pockets and the permits. Only "you may" flags are set |
 | `villager_picker.luau` | One screen to choose a villager, for the campsite and for saying goodbye: every villager with icon, name, species and personality |
 | `when_free.luau` | What camper and moveout do waits until the player is free, then loads the island again where they stand |
+| `wardrobe.luau`, `wardrobe_game.luau` | What villagers wear: the app, and the game's side of it |
+| `fish.luau`, `fish_text.luau` | So many of a fish in a year, and a catch without its joke |
 | `special_homes.luau` | Homes for Isabelle and the twins: build, decorate, outside, move, take away. |
 | `at_home.luau`, `at_home_rules.luau` | Characters of the game in those homes: makes them, has them walk and say our lines; the second is where they stand and what they say, without the game |
 | `twins_home.luau` | Timmy and Tommy are in theirs while Nook's Cranny is closed (O12) |

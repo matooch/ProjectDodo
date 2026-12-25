@@ -33,14 +33,16 @@ the controller in your hands. **F1 > Controls** can change it.
 | Island look | Sets your native fruit (Apple, Orange, Pear, Peach, Cherry) and the airport's colour (Blue, Yellow, Red, Green). | Choices on the Island Setup page. | One more colour value was left out: it crashed the island. |
 | A short day | A day lasts 20 minutes, 14 of them daytime. The island's time is the mod's: it is kept with the save, stands still while the game is closed, in menus, conversations and while decorating, and shops never close (Nook's Cranny does, once the twins have a home). | Nowhere; it just works. | The first day is in your own time. In an online session the day runs at its normal speed. |
 | Calendar | A year of 20 days, five in each season: at 5 AM the island goes to the next one. The four holidays stay, other events do not take place, birthdays do, and each night counts as one. | Nowhere; it just works. | Needs days of 20 minutes. At the end of the year the island goes back to 2027. |
-| Catalog | Sells every item in every colour. | The **Catalog** app in your phone. Buttons: **Colour -**, **Colour +**, **Pattern -**, **Pattern +**, **Buy**. Keys: **X** searches, **ZR** changes colour, **ZL** goes back a colour, **Y** shows more, **+** buys. | — |
+| Rest until the morning | One more answer when you lie in your bed: the game goes on at 6 AM of the next day, and with it comes all that a new day brings. | In your own bed at home: **Should I get some sleep?**, then **Rest until the morning.** | Only in your own bed at home. |
+| Catalog | Sells every item in every colour. Pants, socks and shoes are categories of their own. | The **Catalog** app in your phone. Buttons: **Colour -**, **Colour +**, **Pattern -**, **Pattern +**, **Buy**. Keys: **X** searches, **ZR** changes colour, **ZL** goes back a colour, **Y** shows more, **+** buys. | — |
 | Bank | Loans with a 10% fee, starter bells once per island, and starter Nook Miles once per resident. | The **Bank** app in your phone. Buttons: **Get starter Bells**, **Get starter Miles**, **Borrow (10% fee)**, **Repay**, **Withdraw savings**. | The loan is the mod's own; the house's loan story is untouched. |
 | Residents | Any villager moves in at once while fewer than ten live here, or stays as a guest who walks about by day. Their plot goes on the nearest clear ground, or a free plot is taken, and the night that builds their house is run for that house alone. | The **Residents** app in your phone. Pick a name, then **Move in**, **Be a guest**, **Send home** or **Cancel**. | Ten residents at most, and go outside first. A new house needs clear, flat ground near you. |
 | Campsite | Choose who is at the campsite, from every villager, without an amiibo. The tent goes up at once. | The **Campers** app in your phone. Pick a name, then **Yes** to invite them. | Only villagers who do not live on the island; the island needs a campsite. A change of the setting needs a restart. |
 | Homes | Edit any villager's home, inside and outside, at any time. It opens the game's own remodelling, and what you decide stands at once instead of the next morning. | The **Homes** app in your phone. Pick **Whose home?**, then change the house. | Tents cannot be changed: the house is there tomorrow. |
-| Homes for Isabelle and the twins | A home for Isabelle and one for Timmy and Tommy, on a plot you choose. Walk in and decorate as at home, choose the walls, roof and door, move the home, or take it away. | The **New homes** app in your phone. Pick **Isabelle** or **Timmy and Tommy**, then **build a home**; afterwards **another outside**, **move the home** or **take the home away**. | They use the player houses 7 and 8, which nobody has; an island with seven or eight real players has no room for both. Only outside, on your island. |
+| Homes for Isabelle and the twins | A home for Isabelle and one for Timmy and Tommy, on a plot you choose. Each looks like a villager's home, sign and all. Walk in and decorate as at home, choose the walls, roof and door in front of the home, which shows each choice at once, move the home, or take it away. Stop at the sign to read whose home it is. | The **New homes** app in your phone. Pick **Isabelle** or **Timmy and Tommy**, then **build a home**; afterwards **another outside**, **move the home** or **take the home away**. | They use the player houses 7 and 8, which nobody has; an island with seven or eight real players has no room for both. Only outside, on your island. |
 | Timmy and Tommy at home | Once they have a home, Nook's Cranny closes at 10 PM and opens at 8 AM, and in between both are at home: they walk about and have a word for you. They sell nothing there. | Build their home with **New homes**, then visit at night. | They are in the first room only, and need two free places on its floor. The phone's catalog and turnips stay open at night. |
 | Isabelle at home | Once Isabelle has a home, they are there from 9 PM to 6 AM, in pajamas, and not at the desk in Resident Services. Tom Nook stays. You can call Isabelle in: they come in pajamas, do all they do by day, and are at home again when you have left. | Build their home with **New homes**, then visit at night. To call: stand at the **telephone on Isabelle's desk** in Resident Services. | They are in the first room only. At the desk at night too until Tom Nook has introduced you, and before the island's first evaluation. At the countdown and the fireworks they are outside, as in the game. |
+| Dressing the villagers | You choose the top, headwear and accessory of any villager on your island, in every colour the game has. They keep it on until you choose again, or give them their own choice back. | The **Wardrobe** app in your phone. Pick the villager, then what they wear. | Villagers wear no trousers, socks or shoes. While a choice stands, a gift of clothes is not kept on. |
 | Asking villagers to leave | A villager goes at once, taken away as the game's own day change takes one. The island keeps its memory of them, their house is empty and its plot is free. | The **Goodbyes** app in your phone. Pick **Who do you ask to leave?**, then **Yes**. | A change of the setting needs a restart. The island loads again around you. |
 | Nook Miles Tickets | Buys several tickets at once, for as many Miles and as much pocket room as there are. | The **Tickets** app in your phone. Buttons: **Buy 1**, **Buy 5**, **Buy 10**, **Buy 50**, **Other amount**. | 2,000 Miles each. |
 | Orders | Nook Shopping, Nook Miles and hotel orders arrive at once, without waiting for the mail. | Nowhere; it just works. | — |
@@ -52,8 +54,10 @@ the controller in your hands. **F1 > Controls** can change it.
 | Unbreakable tools | Using a tool no longer wears it, golden tools too. | Nowhere; it just works. | — |
 | Crafting | Craft many of one item at once. | At a workbench: press **minus** at the recipe list, then leave the list. In a crafting screen, **X** makes all and **Y** shows only what the materials are for, or all of them again. | Kitchen recipes are not in the list. Up to 99 at once. |
 | Able Sisters | Buy many clothes at once with a basket. | In the fitting room: **minus** adds to the basket, and **X** asks for the basket, which opens once you are out of the room. In the basket, **X** buys all and **A** takes a thing out. | Up to 40 items of 10 kinds. The basket is not saved. |
-| Storage | One button puts everything in your pockets away into the storage, so you can go and drop things off. | In the storage of your own home, wherever you open it from: press **minus**. The button says how many went away and how many stayed. | Tools stay in the pockets. What you hold or wear, and what may not be stored, stays too. |
+| Storage | One button puts everything in your pockets away into the storage, so you can go and drop things off. The storage shed asks what to do before its page opens, and one more answer is **Put all away except tools.** | In the storage of your own home, wherever you open it from: press **minus**; at the shed, before its page opens. The button says how many went away and how many stayed. | Tools stay in the pockets. What you hold or wear, and what may not be stored, stays too. |
 | Island decorating | Move many placed things at once, and copy furniture, free or at its catalog price. | The **Decorating** app in your phone. | Only outside, on your island. |
+| Fish of a kind in a year | Five of each fish a year; then others bite in their place until the new year. For the whole island, all residents together. | Nowhere; it just works. | Creatures you dive for are not counted. What the rod brings up besides fish, such as a stone, counts too. |
+| The decorating cursor | The stick moves the cursor of the decorating mode at home at a speed you choose. The game took a step per frame, made for 30 a second, so at 120 fps it went four times too fast. | Nowhere; it just works. | Only while decorating a room at home. |
 | Terrain editor | Change much of the island's land at once. | The **Terrain** app in your phone. | Only outside, on your island. |
 
 ## Settings
@@ -69,6 +73,7 @@ Press **F1**, open the **Mods** page, and pick **Island Plus**.
 | A year of 20 days | Five days in each season, and at 5 AM the island goes to the next one. Needs days of 20 minutes. | On |
 | Birthdays on played days | A villager's birthday is on the nearest played day; yours is played as it is. | On |
 | Quiet mornings | The morning announcement says nothing, except on the four holidays. | On |
+| Rest until the morning | One more answer in your bed: on to 6 AM of the next day. | On |
 | Catalog app | A phone app that sells every item in every colour. | On |
 | Everything is free | Catalog items cost nothing. | Off |
 | Bank app | Loans, starter bells and Miles, in the phone. | On |
@@ -77,6 +82,7 @@ Press **F1**, open the **Mods** page, and pick **Island Plus**.
 | Ticket app | A phone app that buys several Nook Miles Tickets at once. | On |
 | Choose the camper | A NookPhone app to pick who comes to the campsite. A change needs a restart. | On |
 | Homes app | A phone app to edit any villager's house, inside and outside. | On |
+| Wardrobe app | A phone app to choose what your villagers wear. | On |
 | Homes for Isabelle and the twins | A phone app: a home for Isabelle and one for Timmy and Tommy. They stay when this is off. | On |
 | Timmy and Tommy at home | Once they have one, Nook's Cranny closes at night and they are there. Off: the shop follows Shops never close, and the home stays empty. | On |
 | Isabelle at home | Once there is one, Isabelle is there from 9 PM to 6 AM and can be called to the office. Off: always at the desk. | On |
@@ -109,6 +115,8 @@ Press **F1**, open the **Mods** page, and pick **Island Plus**.
 | Copy furniture | Copies cost nothing. | On |
 | Copies cost their price | A copy costs what the Catalog app asks for it. Undoing gives the bells back. | Off |
 | Steps to undo (decorating) | How many decorating steps you can undo. | 50 |
+| Fish of a kind in a year | Then others bite, until the new year. 0: no limit. | 5 |
+| Cursor speed | How fast the stick moves the cursor while decorating a room, in percent. 100 is the console's. | 100 |
 | Terrain editor | An app in the phone: change much of the island at once. | On |
 | Highest level | Of cliffs made in the editor. | 3 |
 | Steps to undo (terrain) | How many terrain steps you can undo. | 50 |
@@ -122,6 +130,7 @@ With `video.split_screen = 1` in the game's `config.ini`, each of you has a view
 - Only two views: a third or fourth player has none.
 - The clock, the map and the phone sign sit in the corners, which two views cut off.
 - Leave temporal antialiasing, upscaling and frame generation off: they use the frame before, which is the other player's.
+- The game keeps its speed when frames are late, with `video.keep_speed` (on with a SpeedFix): it steps on without drawing until it has caught up, which in split screen was 99.8% of the speed where it was 86% ([docs/FPS120.md](../../docs/FPS120.md)).
 
 ## Known limits
 
@@ -132,7 +141,7 @@ With `video.split_screen = 1` in the game's `config.ini`, each of you has a view
 - Kitchen recipes are not offered for making many at once.
 - Turning off "Keep room for buildings" can leave no place for houses, shops or a move, because all structures share 47 places.
 - Unlocks give only abilities: tools and licence items are still made or bought, and the story and the tutorial still play.
-- **Put all away** works only in the storage of your own home.
+- **Put all away** works only in the storage of your own home and at the shed.
 - Guests are the game's own hotel guests: once the hotel is open, the game fills the list itself each day.
 - A villager you ask to leave is gone at once, and the island loads again around you.
 - A villager who still lives in a tent has no home to change: the house is there tomorrow.

@@ -27,6 +27,11 @@ local COLORS = {
 }
 -- The cells of a house from its middle, and the row before its door
 local WEST, EAST, NORTH, SOUTH, DOORSTEP = -2, 2, -2, 1, 2
+-- Where one stands to read the sign, from the middle of a house, and how often that is looked at, in frames
+local SIGN = { west = -32, east = -8, north = 16, south = 38 }
+local SIGN_EVERY = 10
+-- Where the player stands while the outside is chosen, beside what is seen of the house
+local BEFORE = { x = -28, z = 8 }
 -- The walls and roofs of the villagers' houses, and the doors, by the names of their models
 local PARTS = {
     { key = "wall", title = "Walls", param = "StructureHouseWallParam", style = "^HouseWallN%u(%u%l%a-)%u?$" },
@@ -63,6 +68,21 @@ local function stylesOf(part)
         return a.name < b.name
     end)
     return styles
+end
+
+-- Whose home's sign is right before somebody who stands at a position
+local function signBefore(at)
+    for _, one in special.list() do
+        local x, z = at.x - one.x * 5, at.z - one.z * 5
+        if x > SIGN.west and x < SIGN.east and z > SIGN.north and z < SIGN.south then
+            for _, owner in OWNERS do
+                if owner.slot == one.slot then
+                    return owner
+                end
+            end
+        end
+    end
+    return nil
 end
 
 -- A column of buttons, over the phone's page
@@ -112,6 +132,7 @@ return {
     },
     setup = function(ctx)
         local wanted, told, calm = nil, nil, 0
+        local looksAt -- the owner of the home whose outside is chosen next
         local away = false
 
         local function on()
@@ -122,6 +143,12 @@ return {
         local function later(act)
             phone.close()
             wanted = act
+        end
+
+        -- A new home: how it looks is chosen next
+        local function built(owner)
+            looksAt = owner
+            return true
         end
 
         -- put(x, z) with the structure's place, when the player has chosen one. Trees and plants there are taken away
@@ -224,8 +251,13 @@ return {
             })
         end
 
-        local function chooseOutside(owner, over)
-            local now = special.outside(owner.slot)
+        -- The outside is chosen in front of the home itself, which shows each choice at once
+        local function chooseOutside(owner)
+            local one = special.find(owner.slot)
+            if not one then
+                return
+            end
+            local now, look = special.outside(owner.slot), nil
             local rows = {}
             for _, part in PARTS do
                 local row = { part = part, styles = stylesOf(part), names = {}, style = 1, color = 1 }
@@ -238,19 +270,30 @@ return {
                 end
                 table.insert(rows, row)
             end
+            local function show()
+                look = {}
+                for _, row in rows do
+                    look[row.part.key] = row.styles[row.style].ids[row.color]
+                end
+                special.show(owner.slot, look)
+            end
+            local body = acnh.player().body
+            local from, isDone = body.position, false
+            body.position = vector.create(one.x * 5 + BEFORE.x, from.y, one.z * 5 + BEFORE.z)
             local mine
             mine = screen.new({
                 build = function(root)
-                    root:rect({ width = 1920, height = 1080, color = { 0, 0, 0 }, alpha = 0.4 })
-                    root:panel({ width = 1240, height = 900, radius = 56, color = { 255, 250, 230 } })
-                    local column = root:column({ width = 1100, gap = 16 })
-                    column:text(owner.whose, { size = 46 })
+                    local panel = { x = -560, width = 720, height = 860 }
+                    root:panel({ x = panel.x, width = panel.width, height = panel.height, radius = 56, color = { 255, 250, 230 } })
+                    local column = root:column({ x = panel.x, width = panel.width - 60, gap = 12 })
+                    column:text(owner.whose, { size = 44 })
                     for _, row in rows do
                         column:choice(row.part.title, row.names, function()
                             return row.names[row.style]
                         end, function(value)
                             row.style, row.color = table.find(row.names, value), 1
-                        end, { valueWidth = 520, left = false, right = false })
+                            show()
+                        end, { valueWidth = 440, left = false, right = false })
                         local numbers = {}
                         for i = 1, 8 do
                             numbers[i] = `Look {i}`
@@ -258,28 +301,38 @@ return {
                         column:choice("", numbers, function()
                             return numbers[row.color]
                         end, function(value)
-                            row.color = math.min(table.find(numbers, value), #row.styles[row.style].ids)
-                        end, { valueWidth = 520, left = false, right = false })
+                            local count = #row.styles[row.style].ids
+                            local wished = table.find(numbers, value)
+                            -- round at both ends of those there are
+                            row.color = if wished <= count then wished elseif row.color == 1 then count else 1
+                            show()
+                        end, { valueWidth = 440, left = false, right = false })
                     end
-                    column:button({ text = "Build it so", onPress = function()
-                        local outside = {}
-                        for _, row in rows do
-                            outside[row.part.key] = row.styles[row.style].ids[row.color]
+                    column:button({ text = "Keep it so", onPress = function()
+                        isDone = true
+                        if look and special.change(owner.slot, look) then
+                            told = `{owner.whose} looks new.`
                         end
                         mine:close()
-                        later(function()
-                            return if special.change(owner.slot, outside) then `{owner.whose} looks new.` else nil
-                        end)
                     end })
                 end,
+                onClose = function()
+                    if look and not isDone then
+                        special.show(owner.slot, now)
+                    end
+                    body.position = from
+                end,
             })
-            mine:open(over)
+            mine:open()
         end
 
         local function entriesOf(owner, over)
             if special.find(owner.slot) then
                 return {
-                    { text = `{owner.name}: another outside`, f = function() chooseOutside(owner, over) end },
+                    { text = `{owner.name}: another outside`, f = function()
+                        phone.close()
+                        looksAt = owner
+                    end },
                     { text = `{owner.name}: move the home`, f = function()
                         choosePlot(owner, over, function(x, z, gone)
                             later(function()
@@ -299,7 +352,7 @@ return {
                 { text = `{owner.name}: build a home`, enabled = special.isFree(owner.slot), f = function()
                     choosePlot(owner, over, function(x, z, gone)
                         later(function()
-                            return if clear(gone) and special.build(owner.slot, x, z, owner.outside) then `{owner.whose} is ready. Walk in and decorate it.`
+                            return if clear(gone) and special.build(owner.slot, x, z, owner.outside) and built(owner) then `{owner.whose} is ready. Walk in and decorate it.`
                                 else "Something is in the way there."
                         end)
                     end)
@@ -394,9 +447,33 @@ return {
                     away = homes.leave(acnh.player().body.position) -- as if one came in, which shows the new building
                     construction.settle()
                 end
+            elseif looksAt and not told and not away and construction.isFree() then
+                local owner = looksAt
+                looksAt = nil
+                chooseOutside(owner)
             elseif told and not away then
                 screen.toast(told, 4)
                 told = nil
+            end
+        end)
+
+        -- The sign by the door. The game's own words for it need a villager who lives there: it says whose home it is as one
+        -- stops before it, once each time
+        local frame, stood, isRead = 0, 0, false
+        game.onFrame(function()
+            frame += 1
+            if frame % SIGN_EVERY ~= 0 then
+                return
+            end
+            local owner = if construction.wasFree() and on() then signBefore(acnh.player().body.position) else nil
+            if not owner then
+                stood, isRead = 0, false
+            elseif not isRead then
+                stood = if acnh.player():state() == "wait" then stood + 1 else 0
+                if stood >= 3 then
+                    isRead = true
+                    screen.toast(owner.whose, 3)
+                end
             end
         end)
 

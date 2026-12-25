@@ -34,14 +34,23 @@ move the home, take it away. The game side is `special_homes_game.luau`.
   Isabelle's is number 7, the twins' number 6. A home is that house with `HouseLevel` 8 (all rooms), an outside, and a structure
   (id = number + 1) on the map. No owner is written and nothing is added to the save, so the game loads it without the mod:
   the house stands, can be entered and is lit; only decorating inside is then not offered.
-- **The outside is what the ids say, not the level.** New houses have the tent's wall, roof and door (7, 4, 7). With those a
-  house of level 8 still looks like a tent. All styles of model names with `04` are for the full size. The `Order...` ids are
-  written too, so that nothing changes overnight.
+- **The outside is what the ids say, not the level.** A new house is written with the villagers' own wall, roof and door:
+  Isabelle's are stucco and tiles, the twins' log and shingles. The styles are the villagers' models, found by their names
+  (`HouseWallN...`, `HouseRoofN...`, `HouseDoor...`), so a home looks like a villager's house, sign and all. The `Order...` ids
+  are written too, so that nothing changes overnight. Homes made before that had a resident's walls and roof; the app gives them
+  a villager's when it sees one standing.
+- **Trying an outside** (`special.show`). A building is an actor of profile 0xd, made by the maker of all actors (0x6402e0) from
+  its position, its row in the structure list (at +0x1c) and, by the pointer at +0xd0, what it is: kind +8, row +0xc, wall +0x10,
+  roof +0x12, door +0x14. Without that last one it stands there without walls. The actor keeps it at +0x280, so a home is shown
+  another way by copying it, deleting the actor (0x5fb3d0) and making it again two frames later. The island is not loaded again
+  and the save is not touched until the player keeps it.
+- **The sign.** The game's own words for it need a villager who lives there, so the mod says whose home it is.
 - **Decorating** asks two things (at 0x2df7294): `House.isPlayersOwn` (0x2815598), and that the level of the player's own house
   (0x256c940) is not 1. So who lives in a tent has no decorating mode, there or here. In these rooms the first says yes and the
   second says at least 2, no more than that, as other things go by the level too.
-- **Walking against it**: `construction.reload()` shows the new house, but one walks through it. A stage change to `MainField`
-  (`homes_game.leave`) makes the collision, too.
+- **Walking against it**: `construction.reload()` shows the new house, but one walks through it, as the game surveys what can be
+  walked on only at the island's first load of a day. `construction.settle()` (`features/construction.luau`) runs the game's own
+  survey (0x1284d80) once the island is back; bridges and moves use it too.
 - **The plot** is 5 by 4 cells, as for a resident's tent, with a cell before the door: x odd and z even in half cells. Plants and
   stones there go, as they do for the tent; furniture and dropped things block.
 - **New residents.** The game gives a tent the first player house that has no structure, so it passes these homes over. With
@@ -91,3 +100,10 @@ until the player leaves. Nothing is in the save.
   (`RcoHeardAboutEvaluationStart`, only for who founded the island). Until then Isabelle is at the desk at night too. No player is there
   while the office loads, so that is looked at before.
 - **Events** that have Isabelle outdoors are noticed by an Isabelle being there.
+
+## What villagers wear
+
+`wardrobe_game.luau` and the app `wardrobe.luau`. In a `SaveAnimal`, `TopsData`, `CapData` and `AccessoryData` are the outfit of the
+moment, which the game chooses anew by itself, and `Usually...` what they like best. One routine, 0x1d3e328(npc), puts on who is
+there what differs from the save. So a choice is written into the outfit of the moment, that routine is called, and the mod
+looks twice a second whether the game chose something else. Nothing is left behind without the mod: the game chooses again.

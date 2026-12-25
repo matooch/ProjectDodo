@@ -104,4 +104,24 @@ do
     assert(q.MOST == 99 and q.canMake(queue, stock, a) == q.MOST)
 end
 
+-- The recipes to show: all of them, or only those that can still be made
+do
+    local a = recipe(1, { { id = wood, amount = 1 } })
+    local b = recipe(2, { { id = iron, amount = 1 } })
+    local c = recipe(3, { { id = wood, amount = 1 }, { id = leaf, amount = 1 } })
+    local all = { a, b, c }
+    local queue = q.new()
+    local stock = { [wood] = stockOf(2), [iron] = stockOf(0), [leaf] = stockOf(1) }
+    local shown = q.shown(queue, stock, all, false)
+    assert(#shown == 3 and shown[1] == a and shown[2] == b and shown[3] == c)
+    shown = q.shown(queue, stock, all, true)
+    assert(#shown == 2 and shown[1] == a and shown[2] == c) -- b wants iron, and there is none
+    q.set(queue, b, 1) -- b is in the queue, so it stays however little is left
+    shown = q.shown(queue, stock, all, true)
+    assert(#shown == 3 and shown[2] == b) -- and they stay in the same order
+    stock[wood] = stockOf(0) -- a and c want wood, and there is none now
+    shown = q.shown(queue, stock, all, true)
+    assert(#shown == 1 and shown[1] == b)
+end
+
 print("crafting queue: all good")

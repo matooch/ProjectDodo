@@ -66,6 +66,18 @@ function queue.slots(q)
     return slots
 end
 
+-- The recipes to show, in the same order: when onlyCraftable, those that can still be made and always
+-- those that are in the queue already, for they are there however little is left
+function queue.shown(q, stock, recipes, onlyCraftable)
+    local shown = {}
+    for _, recipe in recipes do
+        if not onlyCraftable or q.counts[recipe] or queue.canMake(q, stock, recipe) > 0 then
+            table.insert(shown, recipe)
+        end
+    end
+    return shown
+end
+
 -- How many crafts the queue asks for in all
 function queue.count(q)
     local sum = 0

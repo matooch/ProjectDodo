@@ -114,6 +114,11 @@ end
 
 local state = { recipes = {}, stock = {}, queue = queue.new(), job = nil, asked = nil }
 
+local onlyCraftable = false -- Y: only the recipes the materials are for now, or all of them
+local shown = {} -- what the list shows, as queue.shown says
+local list -- the list of recipes, to put the cursor on its first row
+local refocus = false -- the cursor waits until the list is made again
+
 -- Why the queue cannot be made, nil when it can
 local function whyNot(me)
     if #state.queue.order == 0 then
@@ -266,6 +271,16 @@ local function lines(all)
     return table.concat(all, "\n")
 end
 
+-- Y: only the recipes the materials are for now, or all of them. Not while a job is running
+local function toggle()
+    if state.job then
+        return
+    end
+    onlyCraftable = not onlyCraftable
+    refocus = true
+    mine:rebuild() -- the rows and the key's text follow what is shown now
+end
+
 local function build(root)
     root:rect({ width = 1920, height = 1080, color = { 0, 0, 0 }, alpha = 0.55 })
     local panel = root:panel({ width = 1700, height = 860, radius = 48, color = { 255, 250, 230 } })
@@ -273,34 +288,34 @@ local function build(root)
     panel:text("Craft many", { size = 56, y = 370, color = ink })
 
     local left = panel:group({ x = -400, y = -40 })
-    local found = state.recipes
-    if #found == 0 then
+    shown = queue.shown(state.queue, state.stock, state.recipes, onlyCraftable)
+    if #state.recipes == 0 then
         left:text("No DIY recipes learned yet.", { size = 40, color = ink })
     else
-        left:list({
+        list = left:list({
             width = 800, height = 700, columns = 1, rowHeight = 100,
             count = function()
-                return #found
+                return #shown
             end,
             cell = function(cell, index)
                 cell:panel({ width = 780, height = 92, radius = 24, color = { 243, 232, 205 } })
                 cell:image({
                     x = -330, width = 80, height = 80,
                     texture = function()
-                        return found[index()].icon or ""
+                        return shown[index()].icon or ""
                     end,
                 })
                 cell:text(function()
-                    local recipe = found[index()]
+                    local recipe = shown[index()]
                     local queued = state.queue.counts[recipe]
                     return if queued then `{recipe.name}  x{queued}` else recipe.name
                 end, { size = 36, x = -10, width = 520, align = "left", color = ink, room = 96 })
                 cell:text(function()
-                    return tostring(queue.canMake(state.queue, state.stock, found[index()]))
+                    return tostring(queue.canMake(state.queue, state.stock, shown[index()]))
                 end, { size = 36, x = 330, width = 100, color = ink, room = 8 })
             end,
             onPress = function(index)
-                ask(found[index])
+                ask(shown[index])
             end,
         })
     end
@@ -330,6 +345,8 @@ local function build(root)
         end
         return lines(all)
     end, { size = 32, y = -210, width = 760, color = ink, room = 512 })
+
+    mine:key("y", if onlyCraftable then "All recipes" else "Only what I can make", toggle)
 end
 
 -- Over the list of recipes a screen gets no buttons and is drawn under the cards: it opens over the game, as soon as the
@@ -357,6 +374,7 @@ local function openWhenFree()
     state.recipes = recipes(me)
     state.stock = stock(me)
     state.queue = queue.new()
+    onlyCraftable, refocus = false, false -- it opens with all recipes
     mine:open() -- gives up by itself while the player is busy, and is asked again
 end
 
@@ -375,6 +393,14 @@ return {
             build = build,
             onOpen = function()
                 state.asked = nil
+            end,
+            onUpdate = function()
+                if refocus then
+                    refocus = false
+                    if list and #shown > 0 then
+                        mine:focus(list, 1) -- the first row, now that the list is made again
+                    end
+                end
             end,
         })
         game.onFrame(work)

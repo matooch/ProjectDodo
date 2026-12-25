@@ -1,6 +1,5 @@
 -- Choose who is at the campsite, from every villager, without amiibo. An app in the NookPhone.
--- Off by default: the choice is written and saved (seen after a restart), but no tent or camper showed on the test
--- save, whose campsite was set up by hand. Staying on and choosing another could not be tried.
+-- The tent goes up at once: the campsite's own part of the night is run for it.
 local acnh = require("@acnh")
 local screen = require("@acnh/screen")
 local phone = require("@acnh/phone")

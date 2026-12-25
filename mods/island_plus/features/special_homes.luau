@@ -15,8 +15,9 @@ local homes = require("./homes_game")
 local special = require("./special_homes_game")
 
 local OWNERS = {
-    { slot = 7, name = "Isabelle", whose = "Isabelle's home" },
-    { slot = 6, name = "Timmy and Tommy", whose = "The twins' home" },
+    -- outside: how it looks at first, as the villagers' houses do
+    { slot = 7, name = "Isabelle", whose = "Isabelle's home", outside = { wall = 16, roof = 21, door = 0 } }, -- stucco, tiles
+    { slot = 6, name = "Timmy and Tommy", whose = "The twins' home", outside = { wall = 25, roof = 27, door = 0 } }, -- log, shingles
 }
 local CALM = 30 -- frames the player has been free, so that the phone is put away and no scene is about to go on
 local AREA = { x = 10, z = 10, across = 92, down = 74 } -- of the map: the rest is the sea
@@ -26,10 +27,10 @@ local COLORS = {
 }
 -- The cells of a house from its middle, and the row before its door
 local WEST, EAST, NORTH, SOUTH, DOORSTEP = -2, 2, -2, 1, 2
--- The walls, roofs and doors for a house with all its rooms, by the names of their models
+-- The walls and roofs of the villagers' houses, and the doors, by the names of their models
 local PARTS = {
-    { key = "wall", title = "Walls", param = "StructureHouseWallParam", style = "^HouseWallP%u04(%a-)%u?$" },
-    { key = "roof", title = "Roof", param = "StructureHouseRoofParam", style = "^HouseRoofP%u04(%a-)%u?$" },
+    { key = "wall", title = "Walls", param = "StructureHouseWallParam", style = "^HouseWallN%u(%u%l%a-)%u?$" },
+    { key = "roof", title = "Roof", param = "StructureHouseRoofParam", style = "^HouseRoofN%u(%u%l%a-)%u?$" },
     { key = "door", title = "Door", param = "StructureHouseDoorParam", style = "^HouseDoor(%a-)%u%u$" },
 }
 local NAMES = { Woodsidng = "Woodsiding", Westerntile = "Western tile", CercleWindow = "Round window" }
@@ -298,7 +299,7 @@ return {
                 { text = `{owner.name}: build a home`, enabled = special.isFree(owner.slot), f = function()
                     choosePlot(owner, over, function(x, z, gone)
                         later(function()
-                            return if clear(gone) and special.build(owner.slot, x, z) then `{owner.whose} is ready. Walk in and decorate it.`
+                            return if clear(gone) and special.build(owner.slot, x, z, owner.outside) then `{owner.whose} is ready. Walk in and decorate it.`
                                 else "Something is in the way there."
                         end)
                     end)
@@ -350,6 +351,27 @@ return {
             end
         end
 
+        -- Homes from before they looked like the villagers' have a resident's walls and roof: a villager's instead
+        local villagers -- the ids of the villagers' walls
+        local function renew()
+            if not villagers then
+                villagers = {}
+                for _, style in stylesOf(PARTS[1]) do
+                    for _, id in style.ids do
+                        villagers[id] = true
+                    end
+                end
+            end
+            for _, owner in OWNERS do
+                if special.find(owner.slot) and not villagers[special.outside(owner.slot).wall] then
+                    return function()
+                        return if special.change(owner.slot, owner.outside) then `{owner.whose} looks like a villager's now.` else nil
+                    end
+                end
+            end
+            return nil
+        end
+
         local asked = 0
         game.onFrame(function()
             calm = if construction.isFree() then calm + 1 else 0
@@ -361,13 +383,16 @@ return {
             if asked == 0 and not wanted and not told and not asking and ctx.active() and special.needsRoom() then
                 askForRoom()
             end
+            if asked == 0 and not wanted and not told and on() and construction.isFree() then
+                wanted = renew()
+            end
             if wanted and ctx.active() then
                 local act = wanted
                 wanted, calm = nil, 0
                 told = act()
                 if told then
-                    -- As if one came in: only then the new building can be walked against
-                    away = homes.leave(acnh.player().body.position)
+                    away = homes.leave(acnh.player().body.position) -- as if one came in, which shows the new building
+                    construction.settle()
                 end
             elseif told and not away then
                 screen.toast(told, 4)

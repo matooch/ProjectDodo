@@ -8,7 +8,7 @@
 --   list()                    those that stand: { slot, x, z }
 --   find(slot)                the one, or nil
 --   isFree(slot)              whether no resident owns that place
---   build(slot, x, z)         false when something is in the way. Load the island again after (homes_game's go)
+--   build(slot, x, z, outside) false when something is in the way. Load the island again after (homes_game's go)
 --   move(slot, x, z)          the same house, inside and all, elsewhere
 --   remove(slot)              the house and what is in it
 --   outside(slot)             { wall, roof, door }; change(slot, outside) puts others
@@ -27,7 +27,6 @@ local LEVEL, OUTSIDE, ORDER = 0x0, 0x4, 0xa -- in a SavePlayerHouse
 local NOBODY = -1
 local LARGEST = 8 -- all six rooms
 local FIRST_HOUSE = 2 -- 1 is the tent
-local FIRST_LOOK = { wall = 0, roof = 0, door = 0 } -- what the game's own largest house has at first
 local ROW_VTABLE, CELL_VTABLE = 0x499ce20, 0x47f9750
 local FIELDS, MAIN_FIELD = 0x509d040, 0x38 -- the field manager; its main island
 
@@ -123,13 +122,13 @@ local function put(at, outside)
     end
 end
 
-function special.build(slot, x, z)
+function special.build(slot, x, z, outside)
     if not special.isFree(slot) or special.find(slot) or not island() or not homes.parts() or not add(slot, x, z) then
         return false
     end
     return write(slot, function(at)
         mem.write("s32", at + LEVEL, LARGEST)
-        put(at, FIRST_LOOK)
+        put(at, outside)
     end)
 end
 

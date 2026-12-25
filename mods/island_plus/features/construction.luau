@@ -9,6 +9,7 @@
 --   finish(index)   carries out one that waits, without loading the island again: true when it did something
 --   finishAll()     all of them, and loads the island again: how many
 --   reload()        loads the island again where the player stands: false when it cannot now
+--   settle()        once the island is back, buildings that came can be walked against, and those that went no longer (reload does it)
 --   isFree()        whether the player just stands or walks on the island, with nothing else going on
 --   housesPending(), finishHouse(index)   the same for the players' houses, by the house's number, 0 to 7
 --   room(kind)      free entries left of the 47, how many of BRIDGE or SLOPE stand (sites too)
@@ -41,6 +42,8 @@ local types = acnh.define({
             houseFlag = "0x263cd90 u32(u32 index, SafeString* key)",
             forgetMove = "0xce3b04 void(ptr action, ptr place)", -- the StructureMoveSaveIndex action's run
             clearOrder = "0x29de1d4 void()", -- the bridge or incline order: its flags, donors and fund
+            -- Reads anew which ground is what, and where the buildings are: the game's own, after one is put up (0x298cc40)
+            survey = "0x1284d80 void()",
             reenter = "0x2819700 bool(ptr player, vec3* position, ptr angle, StageFade* fade, ptr reason)",
         },
     },
@@ -251,9 +254,32 @@ function construction.reload()
     local ok = types.Construction.reenter(player._address, me.body.position, angle._address, fade, reason._address)
     if ok then
         mem.write("s32", game.base + REENTER_AT, 0)
+        construction.settle()
     end
     return ok
 end
+
+-- What can be walked on is kept from the island's first load of the day, also when it is loaded again
+local toSettle, wasAway, free = false, false, 0
+local SETTLE_AFTER = 10 -- frames the player has been free
+
+function construction.settle()
+    toSettle, wasAway, free = true, false, 0
+end
+
+game.onFrame(function()
+    if not toSettle then
+        return
+    elseif not construction.isFree() then
+        wasAway, free = true, 0
+        return
+    end
+    free += 1
+    if free >= (if wasAway then SETTLE_AFTER else 20 * SETTLE_AFTER) then -- it may not have left, or not yet
+        toSettle = false
+        types.Construction.survey()
+    end
+end)
 
 function construction.finishAll()
     local done = 0

@@ -28,6 +28,7 @@ Island Plus is a pack of quality-of-life changes for your island. It adds phone 
 | Residents | Any villager moves in at once while fewer than ten live here, or stays as a guest who walks about by day. Their plot goes on the nearest clear ground, or a free plot is taken, and the night that builds their house is run for that house alone. | The **Residents** app in your phone. Pick a name, then **Move in**, **Be a guest**, **Send home** or **Cancel**. | Ten residents at most, and go outside first. A new house needs clear, flat ground near you. |
 | Campsite | Choose who is at the campsite, from every villager, without an amiibo. The tent goes up at once. | The **Campers** app in your phone. Pick a name, then **Yes** to invite them. | Only villagers who do not live on the island; the island needs a campsite. A change of the setting needs a restart. |
 | Homes | Edit any villager's home, inside and outside, at any time. It opens the game's own remodelling, and what you decide stands at once instead of the next morning. | The **Homes** app in your phone. Pick **Whose home?**, then change the house. | Tents cannot be changed: the house is there tomorrow. |
+| Homes for Isabelle and the twins | A home for Isabelle and one for Timmy and Tommy, on a plot you choose. Walk in and decorate as at home, choose the walls, roof and door, move the home, or take it away. | The **New homes** app in your phone. Pick **Isabelle** or **Timmy and Tommy**, then **build a home**; afterwards **another outside**, **move the home** or **take the home away**. | Nobody lives in them yet. They use the player houses 7 and 8, which nobody has; an island with seven or eight real players has no room for both. Only outside, on your island. |
 | Asking villagers to leave | A villager goes at once, taken away as the game's own day change takes one. The island keeps its memory of them, their house is empty and its plot is free. | The **Goodbyes** app in your phone. Pick **Who do you ask to leave?**, then **Yes**. | A change of the setting needs a restart. The island loads again around you. |
 | Nook Miles Tickets | Buys several tickets at once, for as many Miles and as much pocket room as there are. | The **Tickets** app in your phone. Buttons: **Buy 1**, **Buy 5**, **Buy 10**, **Buy 50**, **Other amount**. | 2,000 Miles each. |
 | Orders | Nook Shopping, Nook Miles and hotel orders arrive at once, without waiting for the mail. | Nowhere; it just works. | — |
@@ -37,7 +38,7 @@ Island Plus is a pack of quality-of-life changes for your island. It adds phone 
 | Construction | Paid bridges, inclines, moves and demolitions finish at once, as many a day as you like. | Nowhere; the work finishes while you stand or walk around. | The island reloads around you after the work. |
 | Unlocks | From the island's second day every resident has the recipes, the tool ring, full pockets and the permits, and the shops sell what they would only later. | Nowhere; it just works. | Only abilities: tools and licence items are still made or bought, and the story and the tutorial still play. |
 | Unbreakable tools | Using a tool no longer wears it, golden tools too. | Nowhere; it just works. | — |
-| Crafting | Craft many of one item at once. | At a workbench: press **minus** at the recipe list, then leave the list. In a crafting screen, **X** makes all. | Kitchen recipes are not in the list. Up to 99 at once. |
+| Crafting | Craft many of one item at once. | At a workbench: press **minus** at the recipe list, then leave the list. In a crafting screen, **X** makes all and **Y** shows only what the materials are for, or all of them again. | Kitchen recipes are not in the list. Up to 99 at once. |
 | Able Sisters | Buy many clothes at once with a basket. | In the fitting room: **minus** adds to the basket, and **X** asks for the basket, which opens once you are out of the room. In the basket, **X** buys all and **A** takes a thing out. | Up to 40 items of 10 kinds. The basket is not saved. |
 | Storage | One button puts everything in your pockets away into the storage, so you can go and drop things off. | In the storage of your own home, wherever you open it from: press **minus**. The button says how many went away and how many stayed. | Tools stay in the pockets. What you hold or wear, and what may not be stored, stays too. |
 | Island decorating | Move many placed things at once, and copy furniture, free or at its catalog price. | The **Decorating** app in your phone. | Only outside, on your island. |
@@ -63,6 +64,7 @@ Press **F1**, open the **Mods** page, and pick **Island Plus**.
 | Ticket app | A phone app that buys several Nook Miles Tickets at once. | On |
 | Choose the camper | A NookPhone app to pick who comes to the campsite. A change needs a restart. | On |
 | Homes app | A phone app to edit any villager's house, inside and outside. | On |
+| Homes for Isabelle and the twins | A phone app: a home for Isabelle and one for Timmy and Tommy. They stay when this is off. | On |
 | Choose who moves in | A NookPhone app: any villager moves in at once, or stays as a guest. A change needs a restart. | On |
 | Guests beside the ten residents | Up to 8 who walk about by day, until your hotel is open, which has its own guests. | On |
 | Ask villagers to leave | A NookPhone app to send a villager away at once. A change needs a restart. | On |
@@ -118,11 +120,8 @@ With `video.split_screen = 1` in the game's `config.ini`, each of you has a view
 - Guests are the game's own hotel guests: once the hotel is open, the game fills the list itself each day.
 - A villager you ask to leave is gone at once, and the island loads again around you.
 - A villager who still lives in a tent has no home to change: the house is there tomorrow.
+- Isabelle's home and the twins' home take the last two player houses: take one away before you play without the mod with a seventh player, or that player's tent is lost.
 - The island's first day is in your own time, and in an online session the day runs at its normal speed.
 - The campsite app invites only a villager who does not live on the island, and only once the island has a campsite.
 - A year of 20 days needs days of 20 minutes: with a longer day, a day of the year lasts longer.
 - The game's own clock stops at 2099; after that the island's year goes back to 2027.
-
-## Not ready yet
-
-This feature is planned but not written yet: special homes.

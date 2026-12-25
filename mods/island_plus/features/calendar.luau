@@ -217,6 +217,22 @@ local function moveDates(last, by)
     end
 end
 
+-- The last day the island began, nil before a save loads
+local function lastDay()
+    local land = acnh.land()
+    return land and midnight(land.LandTime.LastGrowUpTime)
+end
+
+-- The island goes on at an earlier date, with all dates of the save: its last day becomes the day before
+local function turnBack(today)
+    local last = lastDay()
+    local by = today - DAY - last
+    moveDates(last, by)
+    local time = acnh.land().LandTime
+    setDate(time.LastGrowUpTime, last + by)
+    setDate(time.unknown_a8cbefd7, last + by) -- the same, for the other count of days
+end
+
 function calendar.setup(ctx)
     local data = ctx.data("calendar") -- day: the island's, as its midnight
     local function isOn()
@@ -224,8 +240,18 @@ function calendar.setup(ctx)
     end
 
     local checked -- the hour looked at last
+    -- An earlier date to go to, from the last year to the first or because the player chose it. The game begins no day
+    -- that is before its last one: it begins the one after it, and once the island is gone from the screen the date turns
+    local turnTo
     types.GameClock.update:replace(function(original, self)
         original(self)
+        if turnTo and not acnh.player() then
+            data.day = turnTo
+            turnTo = nil
+            turnBack(data.day)
+            clock.goTo(data.day + NEW_DAY)
+            original(self)
+        end
         local now = self.now
         local hour = now.day * 24 + now.hour
         if hour == checked and data.day or not isOn() then
@@ -237,8 +263,14 @@ function calendar.setup(ctx)
         if not data.day then
             data.day = day -- the year begins with the next one
         elseif day ~= data.day then
+            local last = lastDay()
             data.day = firstFrom(day, playedDays(ctx.settings.calendar_birthdays))
-            if data.day ~= day then
+            if last and data.day <= last and acnh.player() then
+                turnTo = data.day
+                data.day = last + DAY
+                clock.goTo(data.day + NEW_DAY)
+                original(self)
+            elseif data.day ~= day then
                 clock.goTo(data.day + moment - day)
                 original(self)
             end

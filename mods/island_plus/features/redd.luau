@@ -1,9 +1,12 @@
 -- Redd every day (brief S17, D18). On each new day his four artworks are filled again from what the museum lacks
--- (fakes stay, at least one genuine), and the sold marks and each player's purchase of the day are cleared. Not yet
--- seen to work, so off: bringing his ship (visitor 10 of the week's schedule), and only on days nobody else comes.
+-- (fakes stay, at least one genuine), the count left, the sold marks and each player's purchase of the day are reset.
+-- redd_visit is off: the flag brings Redd on foot beside the day's visitor, but he cannot be talked to (A does nothing
+-- where it talks to a villager), so nothing is sold. His ship takes the week's one visitor slot (10 in
+-- SaveVisitorNpc), so it cannot stand beside another visitor.
 local acnh = require("@acnh")
 local tables = require("@acnh/tables")
 local money = require("./money")
+local date = require("./gamedate")
 
 local types = acnh.types
 
@@ -11,8 +14,6 @@ local types = acnh.types
 local GENUINE = { [3647370773] = true, [1571818996] = true }
 local FAKE = { [2532068175] = true, [2638008067] = true }
 local ARTWORKS = 4 -- of SaveShopGallery's six; the other two are furniture, left as the game has them
-local REDD = 10 -- in SaveVisitorNpc: what the game's scheduler writes when it reserves him
-local NOBODY = 0
 local BOUGHT = { "FoxBuyTodayFlag", "FoxBuyArtTodayFlag" } -- of each player
 -- A slot nobody bought: its SavePlayerId is zero but this word, as a new island has it
 local NOBODY_AT, NOBODY_WORD = 0x18, 2
@@ -34,51 +35,53 @@ local function pieces()
     return genuine
 end
 
--- Sunday is 0. The game's day begins at 5 in the morning
-local function weekday()
-    local now = types.GameClock.instance().now
-    local seconds = os.time({ year = now.year, month = now.month, day = now.day, hour = now.hour })
-    return tonumber(os.date("!%w", seconds - 5 * 3600))
-end
-
 return {
     title = "Redd",
     settings = {
         { "redd_art", true, name = "New art every day", info = "Redd's four artworks change daily; one the museum lacks" },
-        { "redd_visit", false, name = "Redd comes (not tested)",
-            info = "His ship on days no other visitor comes. Not yet seen to work" },
+        { "redd_visit", false, name = "Redd walks the island (no talking)",
+            info = "Daily, beside the day's visitor. He cannot be talked to and his ship does not come" },
     },
     setup = function(ctx)
-        local function refill()
+        -- The offer of a date of the game's: picked once, written each time
+        local function offerOf(today)
             local land = acnh.land()
-            if not ctx.settings.redd_art or not ctx.active() or not land or not pieces() then
+            if not land or not pieces() then
                 return
             end
-            local data, day = ctx.data("redd"), game.data.day or 1
-            if data.day == day then
-                return
-            end
-            local missing = {}
-            for _, piece in genuine do
-                if not land.Museum:isDonated(acnh.item(piece.id)) then
-                    table.insert(missing, piece)
+            local data = ctx.data("redd")
+            local new = data.date ~= today
+            if new then
+                local missing = {}
+                for _, piece in genuine do
+                    if not land.Museum:isDonated(acnh.item(piece.id)) then
+                        table.insert(missing, piece)
+                    end
                 end
+                local previous = {}
+                for _, id in data.offer or {} do
+                    previous[id] = true
+                end
+                local offer = money.artOffer(missing, genuine, fakes, previous, ARTWORKS, math.random)
+                data.date = today
+                if not offer then -- the museum has them all: the game's own choice
+                    data.offer = nil
+                    return
+                end
+                data.offer = {}
+                for i, piece in offer do
+                    data.offer[i] = piece.id
+                end
+                print(`island_plus: Redd's art of {today}: {table.concat(data.offer, " ")}`)
             end
-            local previous = {}
-            for _, id in data.offer or {} do
-                previous[id] = true
+            local gallery = land.Shop.ShopGallery
+            for i, id in data.offer or {} do
+                mem.copy(gallery.ShopItem[i - 1]._address, acnh.item(id)._address, 8)
             end
-            local offer = money.artOffer(missing, genuine, fakes, previous, ARTWORKS, math.random)
-            data.day = day
-            if not offer then -- the museum has them all: the game's own choice
+            if not new then
                 return
             end
-            local gallery, ids = land.Shop.ShopGallery, {}
-            for i, piece in offer do
-                mem.copy(gallery.ShopItem[i - 1]._address, acnh.item(piece.id)._address, 8)
-                table.insert(ids, piece.id)
-            end
-            data.offer = ids
+            acnh.setFlag("FoxArtStockCount", ARTWORKS) -- artworks left, which his talk counts down
             for i = 0, 5 do
                 gallery.SoldOut[i] = false
                 local buyer = gallery.PlayerId[i]._address
@@ -94,21 +97,33 @@ return {
                     end
                 end
             end
-            print(`island_plus: Redd's art of day {day}: {table.concat(ids, " ")}`)
         end
 
-        ctx.onNewDay(refill)
-        ctx.onFirstActive(refill)
+        local function on()
+            return ctx.settings.redd_art and ctx.active()
+        end
 
-        types.DayChange.apply:after(function(change)
-            if change.days <= 0 or not ctx.settings.redd_visit or not ctx.active() then
-                return
+        -- As the turnips' prices: written as the island loads, or the next save would undo it
+        types.DayChange.apply:before(function(change)
+            if on() then
+                offerOf(date.of(change.today))
             end
-            local land = acnh.land()
-            local today = land and land.VisitorNpc.VisitorNpc[weekday()]
-            if today and today.Enum == NOBODY then
-                today.Enum = REDD
-                print("island_plus: Redd is today's visitor")
+        end)
+        types.DayChange.apply:after(function(change)
+            if on() then
+                offerOf(date.of(change.today))
+            end
+        end)
+        ctx.onFirstActive(function()
+            if on() then
+                offerOf(date.today())
+            end
+        end)
+
+        -- Redd on foot beside the day's visitor: the flag his walking spawner reads. No ship: that is the visitor itself
+        types.DayChange.apply:after(function(change)
+            if change.days > 0 and ctx.settings.redd_visit and ctx.active() then
+                acnh.setFlag("FoxPreVisitToday", 1)
             end
         end)
     end,

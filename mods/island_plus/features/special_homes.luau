@@ -1,2 +1,344 @@
--- Not written yet (docs/island_plus/BRIEFS.md)
-return { title = "special_homes", settings = {}, setup = function(ctx) end }
+-- Homes for Isabelle and for Timmy and Tommy (brief O8): an app in the NookPhone. The player chooses a plot on the map, walks
+-- in and decorates as at home, and chooses the outside. No villager and no resident gives up a place for them: they are
+-- player houses that nobody owns (special_homes_game.luau).
+local acnh = require("@acnh")
+local screen = require("@acnh/screen")
+local phone = require("@acnh/phone")
+local tables = require("@acnh/tables")
+local mapView = require("./terrain_map")
+local ground = require("./terrain_game")
+local tiles = require("./terrain_tiles")
+local things = require("./decorating_game")
+local history = require("./terrain_history")
+local construction = require("./construction")
+local homes = require("./homes_game")
+local special = require("./special_homes_game")
+
+local OWNERS = {
+    { slot = 7, name = "Isabelle", whose = "Isabelle's home" },
+    { slot = 6, name = "Timmy and Tommy", whose = "The twins' home" },
+}
+local CALM = 30 -- frames the player has been free, so that the phone is put away and no scene is about to go on
+local AREA = { x = 10, z = 10, across = 92, down = 74 } -- of the map: the rest is the sea
+local COLORS = {
+    land0 = { 104, 168, 92 }, land1 = { 138, 196, 104 }, land2 = { 176, 218, 126 }, land3 = { 212, 238, 160 },
+    water = { 96, 176, 230 }, fixed = { 206, 196, 170 }, thing = { 120, 100, 80 }, plant = { 60, 128, 76 },
+}
+-- The cells of a house from its middle, and the row before its door
+local WEST, EAST, NORTH, SOUTH, DOORSTEP = -2, 2, -2, 1, 2
+-- The walls, roofs and doors for a house with all its rooms, by the names of their models
+local PARTS = {
+    { key = "wall", title = "Walls", param = "StructureHouseWallParam", style = "^HouseWallP%u04(%a-)%u?$" },
+    { key = "roof", title = "Roof", param = "StructureHouseRoofParam", style = "^HouseRoofP%u04(%a-)%u?$" },
+    { key = "door", title = "Door", param = "StructureHouseDoorParam", style = "^HouseDoor(%a-)%u%u$" },
+}
+local NAMES = { Woodsidng = "Woodsiding", Westerntile = "Western tile", CercleWindow = "Round window" }
+
+local function nameOf(style)
+    local words = string.lower((string.gsub(style, "(%l)(%u)", "%1 %2")))
+    return NAMES[style] or string.upper(string.sub(words, 1, 1)) .. string.sub(words, 2)
+end
+
+-- A part's styles: { { name, ids = { one of each color } } }
+local function stylesOf(part)
+    local styles, byName = {}, {}
+    local rows = tables[part.param]
+    for i = 0, #rows - 1 do
+        local row = rows[i]
+        local style = string.match(row.ModelName, part.style)
+        if style and style ~= "" then
+            local name = nameOf(style)
+            if part.key == "door" then
+                name ..= if string.sub(row.ModelName, -1) == "R" then ", round" else ", square"
+            end
+            if not byName[name] then
+                byName[name] = { name = name, ids = {} }
+                table.insert(styles, byName[name])
+            end
+            table.insert(byName[name].ids, row.UniqueID)
+        end
+    end
+    table.sort(styles, function(a, b)
+        return a.name < b.name
+    end)
+    return styles
+end
+
+-- A column of buttons, over the phone's page
+local function choose(title, entries, over)
+    local mine, chosen
+    mine = screen.new({
+        build = function(root)
+            root:rect({ width = 1920, height = 1080, color = { 0, 0, 0 }, alpha = 0.4 })
+            root:panel({ width = 1040, height = 820, radius = 56, color = { 255, 250, 230 } })
+            local column = root:column({ width = 900, gap = 18 })
+            column:text(title, { size = 44 })
+            for _, entry in entries do
+                column:button({ text = entry.text, width = 860, height = 78, size = 34, enabled = entry.enabled ~= false,
+                    color = entry.color, onPress = function()
+                        chosen = entry
+                        mine:close()
+                    end })
+            end
+        end,
+        onClose = function()
+            if chosen then
+                chosen.f()
+            end
+        end,
+    })
+    mine:open(over)
+end
+
+local function clear(gone)
+    return #gone == 0 or things.change(gone, {}) ~= nil
+end
+
+return {
+    title = "Homes for Isabelle and the twins",
+    settings = {
+        { "special_homes", true, name = "Homes for Isabelle and the twins",
+            info = "A phone app. The homes use player houses nobody has; they stay when this is off" },
+    },
+    setup = function(ctx)
+        local wanted, told, calm = nil, nil, 0
+
+        local function on()
+            return ctx.settings.special_homes and ctx.active()
+        end
+
+        -- Once the phone is away: act() does it and says what to tell the player; then the island is loaded again
+        local function later(act)
+            phone.close()
+            wanted = act
+        end
+
+        -- put(x, z) with the structure's place, when the player has chosen one. Trees and plants there are taken away
+        local function choosePlot(owner, over, put)
+            local catalog = ground.catalog()
+            if not ground.field() or not catalog then
+                return screen.toast("Only outside, on your island", 2)
+            end
+            local cells, fixed, busy
+            local plants -- by cell, those in it
+            local function read()
+                cells = tiles.read(catalog, ground.read())
+                fixed, busy = ground.limits()
+                plants = {}
+                for _, thing in things.read() do
+                    local i = thing.z // 2 * ground.WIDTH + thing.x // 2 + 1
+                    if thing.sort == "nature" and thing.layer == 0 then
+                        plants[i] = plants[i] or {}
+                        table.insert(plants[i], thing)
+                    else
+                        busy[i] = true
+                    end
+                end
+            end
+            read()
+            local open
+            local at = acnh.player().body.position
+            open = mapView.open({
+                title = owner.whose, over = over, width = ground.WIDTH, height = ground.HEIGHT, area = AREA, zooms = { 12, 28 },
+                colors = COLORS, history = history.new(1),
+                x = math.clamp(at.x // ground.CELL - ground.FIRST, AREA.x, AREA.x + AREA.across - 1),
+                z = math.clamp(at.z // ground.CELL - ground.FIRST, AREA.z, AREA.z + AREA.down - 1),
+                colorOf = function(i)
+                    return if fixed[i] then "fixed" elseif tiles.isWater(cells[i]) then "water"
+                        else "land" .. math.min(tiles.level(cells[i]), 3)
+                end,
+                dotOf = function(i)
+                    return if fixed[i] then nil elseif busy[i] then "thing" elseif plants[i] then "plant" else nil
+                end,
+                alike = function(i, j)
+                    return cells[i] == cells[j]
+                end,
+                about = function(i)
+                    return {
+                        "Move the house and press A",
+                        if fixed[i] then "Coast, building or person" elseif busy[i] then "Something is here"
+                            elseif tiles.isWater(cells[i]) then "Water"
+                            elseif plants[i] then "A plant or a stone: it would go" else "Free",
+                    }
+                end,
+                actions = function()
+                    return {}
+                end,
+                onMove = read,
+            })
+            local shape = {}
+            for z = NORTH, DOORSTEP do
+                for x = WEST, EAST do
+                    if z <= SOUTH or x == 0 then
+                        table.insert(shape, { x, z })
+                    end
+                end
+            end
+            local function fits(cell, x, z)
+                local i = open.selection:index(x + cell[1], z + cell[2])
+                return i ~= nil and not fixed[i] and not busy[i] and not tiles.isWater(cells[i])
+                    and tiles.level(cells[i]) == tiles.level(cells[open.selection:index(x, z)])
+            end
+            open:place({
+                cells = shape,
+                fits = fits,
+                cancel = function()
+                    open.screen:close()
+                end,
+                put = function(x, z)
+                    read() -- somebody may have walked
+                    for _, cell in shape do
+                        if not fits(cell, x, z) then
+                            screen.toast("The house needs level ground without furniture, and a free cell before the door", 3)
+                            return false
+                        end
+                    end
+                    local gone = {}
+                    for _, cell in shape do
+                        for _, thing in plants[open.selection:index(x + cell[1], z + cell[2])] or {} do
+                            table.insert(gone, thing)
+                        end
+                    end
+                    screen.confirm({ text = `{owner.whose} here?` .. if #gone == 0 then ""
+                        else ` {#gone} plants or stones on the plot are taken away.` }, function(yes)
+                        if yes then
+                            open.placing = nil
+                            open.screen:close()
+                            -- its cells are 5 across, with a middle one, and 4 down
+                            put((x + ground.FIRST) * 2 + 1, (z + ground.FIRST) * 2, gone)
+                        end
+                    end)
+                    return false
+                end,
+            })
+        end
+
+        local function chooseOutside(owner, over)
+            local now = special.outside(owner.slot)
+            local rows = {}
+            for _, part in PARTS do
+                local row = { part = part, styles = stylesOf(part), names = {}, style = 1, color = 1 }
+                for i, style in row.styles do
+                    table.insert(row.names, style.name)
+                    local color = table.find(style.ids, now[part.key])
+                    if color then
+                        row.style, row.color = i, color
+                    end
+                end
+                table.insert(rows, row)
+            end
+            local mine
+            mine = screen.new({
+                build = function(root)
+                    root:rect({ width = 1920, height = 1080, color = { 0, 0, 0 }, alpha = 0.4 })
+                    root:panel({ width = 1240, height = 900, radius = 56, color = { 255, 250, 230 } })
+                    local column = root:column({ width = 1100, gap = 16 })
+                    column:text(owner.whose, { size = 46 })
+                    for _, row in rows do
+                        column:choice(row.part.title, row.names, function()
+                            return row.names[row.style]
+                        end, function(value)
+                            row.style, row.color = table.find(row.names, value), 1
+                        end, { valueWidth = 520, left = false, right = false })
+                        local numbers = {}
+                        for i = 1, 8 do
+                            numbers[i] = `Look {i}`
+                        end
+                        column:choice("", numbers, function()
+                            return numbers[row.color]
+                        end, function(value)
+                            row.color = math.min(table.find(numbers, value), #row.styles[row.style].ids)
+                        end, { valueWidth = 520, left = false, right = false })
+                    end
+                    column:button({ text = "Build it so", onPress = function()
+                        local outside = {}
+                        for _, row in rows do
+                            outside[row.part.key] = row.styles[row.style].ids[row.color]
+                        end
+                        mine:close()
+                        later(function()
+                            return if special.change(owner.slot, outside) then `{owner.whose} looks new.` else nil
+                        end)
+                    end })
+                end,
+            })
+            mine:open(over)
+        end
+
+        local function entriesOf(owner, over)
+            if special.find(owner.slot) then
+                return {
+                    { text = `{owner.name}: another outside`, f = function() chooseOutside(owner, over) end },
+                    { text = `{owner.name}: move the home`, f = function()
+                        choosePlot(owner, over, function(x, z, gone)
+                            later(function()
+                                return if clear(gone) and special.move(owner.slot, x, z) then `{owner.whose} has moved.` else "Something is in the way there."
+                            end)
+                        end)
+                    end },
+                    { text = `{owner.name}: take the home away`, color = { 225, 110, 90 }, f = function()
+                        screen.confirm({ text = `Take {owner.whose} away? Everything in it is gone, too.` }, function(yes)
+                            if yes then
+                                later(function()
+                                    return if special.remove(owner.slot) then `{owner.whose} is gone.` else nil
+                                end)
+                            end
+                        end)
+                    end },
+                }
+            end
+            return {
+                { text = `{owner.name}: build a home`, enabled = special.isFree(owner.slot), f = function()
+                    choosePlot(owner, over, function(x, z, gone)
+                        later(function()
+                            return if clear(gone) and special.build(owner.slot, x, z) then `{owner.whose} is ready. Walk in and decorate it.`
+                                else "Something is in the way there."
+                        end)
+                    end)
+                end },
+            }
+        end
+
+        local function open(over)
+            if not on() then
+                phone.close()
+                return screen.toast("Island Plus starts on your island's second day.")
+            elseif not ground.field() then
+                phone.close()
+                return screen.toast("Only outside, on your island", 2)
+            end
+            local entries = {}
+            for _, owner in OWNERS do
+                for _, entry in entriesOf(owner, over) do
+                    table.insert(entries, entry)
+                end
+            end
+            choose("Homes for Isabelle and the twins", entries, over)
+        end
+
+        game.onFrame(function()
+            calm = if construction.isFree() then calm + 1 else 0
+            if calm < CALM then
+                return
+            end
+            if wanted and ctx.active() then
+                local act = wanted
+                wanted, calm = nil, 0
+                told = act()
+                if told then
+                    -- As if one came in: only then the new building can be walked against
+                    homes.leave(acnh.player().body.position)
+                end
+            elseif told then
+                screen.toast(told, 4)
+                told = nil
+            end
+        end)
+
+        special.guard(on)
+
+        if ctx.settings.special_homes then
+            phone.app({ name = "New homes", icon = "Layout_NpcIcon_sza", color = { 240, 190, 90 }, open = open })
+        end
+    end,
+}

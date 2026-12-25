@@ -6,11 +6,12 @@
 --   enter(index)           goes to that villager's home to edit it; false when the game cannot change the stage now
 --   leave(position)        goes back to the island
 --   finish(index)          what was planned becomes the house: returns inside, outside (what changed)
+--   go(stage, position, kind, way)   any stage change; homes.ROOM, FIELD and DOOR are the kinds and the way
+--   parts()                the parts of the land's save, for trackers; nil on somebody else's island
+--   write(tracker, size, change)     change(address) of a part of the save, with the save told of it
 local acnh = require("@acnh")
 
 local STAGE_READY = 0x5594de0 -- the game's usual fade, 22 bytes
-local STAGE_KIND_ROOM, STAGE_KIND_FIELD = 0x4ab2cf0, 0x4ab2ce8 -- how the player comes in
-local DOOR = 0x2ec94ec5 -- which way they look
 local STRING_VTABLE = 0x4ab2020
 local LAND = 0x4ab46b0
 local CARDS, PICKED = 0x4ab2230, 0x80 -- what the screens chose last; in it the villager's number
@@ -37,7 +38,10 @@ local types = acnh.define({
 })
 local Home = types.IslandPlusHome
 
-local homes = {}
+local homes = {
+    ROOM = 0x4ab2cf0, FIELD = 0x4ab2ce8, -- how the player comes in
+    DOOR = 0x2ec94ec5, -- which way they look
+}
 
 local function read(address)
     return mem.read("u64", address)
@@ -68,7 +72,7 @@ local function setFlag(name, value)
 end
 
 -- change(address) with the save told of it, as the game's own code does
-local function write(tracker, size, change)
+function homes.write(tracker, size, change)
     local callbacks = read(tracker + 0x28)
     assert(callbacks ~= 0, "the save cannot be told of a change")
     local begin, record, done = read(callbacks + 0x10), read(callbacks + 0x20), read(callbacks + 0x18)
@@ -87,7 +91,7 @@ local function write(tracker, size, change)
     end
 end
 
-local function parts()
+function homes.parts()
     local land = read(game.base + LAND)
     local global = land ~= 0 and read(land) or 0
     if global == 0 then
@@ -126,7 +130,7 @@ function homes.list()
     return found
 end
 
-local function go(stage, position, kind, way)
+function homes.go(stage, position, kind, way)
     local at, look, player = mem.temp(12), mem.temp(8), mem.temp(4)
     mem.write("f32", at, position.x)
     mem.write("f32", at + 4, position.y)
@@ -156,13 +160,13 @@ end
 
 function homes.enter(villager)
     local index = houseIndex(villager)
-    if not index or not parts() or not pick(villager) then
+    if not index or not homes.parts() or not pick(villager) then
         return false
     end
     forget()
     setFlag("UISelectedNpcVillagerIndex", villager + 1)
     setFlag("NpcInteriorCoordinate", 1)
-    if not go(`NpcHouse{index}`, vector.create(155, 0, 195), STAGE_KIND_ROOM, DOOR) then
+    if not homes.go(`NpcHouse{index}`, vector.create(155, 0, 195), homes.ROOM, homes.DOOR) then
         forget()
         return false
     end
@@ -170,7 +174,7 @@ function homes.enter(villager)
 end
 
 function homes.leave(position)
-    return go("MainField", position, STAGE_KIND_FIELD, DOOR)
+    return homes.go("MainField", position, homes.FIELD, homes.DOOR)
 end
 
 -- What the game does on the next day (0x25aa560 for the inside, 0x26caf90 for the outside), now
@@ -183,7 +187,7 @@ function homes.finish(villager)
         end
     end
     local index = houseIndex(villager)
-    local landParts, otherParts = parts()
+    local landParts, otherParts = homes.parts()
     if not who or not index or not landParts then
         return false, false
     end
@@ -191,18 +195,18 @@ function homes.finish(villager)
     local house = landParts + HOUSES + index * HOUSE_STEP
     if inside then
         local plan = otherParts + PLANS + villager * PLAN_STEP
-        write(house, HOUSE_SIZE, function(at)
+        homes.write(house, HOUSE_SIZE, function(at)
             local number = mem.temp(4)
             mem.write("s32", number, villager)
             Home.moveIn(at + ROOM, read(plan + 8) + read(plan + 16), number)
         end)
-        write(plan, PLAN_SIZE, function(at)
+        homes.write(plan, PLAN_SIZE, function(at)
             Home.clearPlan(at)
         end)
         who:setMemory(me, INSIDE, 0)
     end
     if outside then
-        write(house, HOUSE_SIZE, function(at)
+        homes.write(house, HOUSE_SIZE, function(at)
             for i = 0, 4, 2 do
                 mem.write("u16", at + WALL + i, mem.read("u16", at + ORDER + i))
             end

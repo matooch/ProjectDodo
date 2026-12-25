@@ -6,10 +6,14 @@
 
 namespace nx::nvn {
 
-// How one frame was drawn: carried from its present on the game's thread to the replay of it.
+// How one frame was drawn: carried from its present on the game's thread to the replay of it. Parts are of the picture's
+// width; `from` slides and `line` moves while one picture becomes two (docs/island_plus/SPLIT_SCREEN.md).
 struct SplitMark {
     bool split = false;  // one of two views; else the frame is shown as it is
-    uint8_t view = 0;    // 0: the main player's (left), 1: the second player's (right)
+    bool right = false;  // which side it is on
+    float line = 0.5f;   // where the left view ends and the right one begins
+    float from = 0.25f;  // where the view's part of the frame begins
+    float gap = 1;       // how much of the black line between them there is
 };
 
 SplitMark split_present();  // game thread, each present: the frame presented now. The next one gets the other view

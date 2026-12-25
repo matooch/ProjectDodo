@@ -13,8 +13,12 @@ and restarted, and nothing was lost or doubled. The gate shows that it can be bu
 
 Still against it: one graphics fault without an explanation, and wrong letters in texts (see "What is still wrong").
 
-One thing the user must judge before it is built: this is one running program, but it holds **two whole states of the game** and swaps them each
-frame. It is not two linked copies talking to each other, yet it is not one island with a room open in it either.
+**Decided by the user (25 December 2026):**
+- One running program that holds **two whole states of the game** and swaps them each frame is accepted. It is not two linked
+  copies talking to each other, yet it is not one island with a room open in it either.
+- About half a second of standing still for the other player at each door is accepted. Shorter is welcome, not required.
+- The work stays on its own branch, `ip/two-places`. It is not merged into `island-plus` or `main` unless the user says so.
+  `island-plus` may be merged into it.
 
 All addresses are main 3.0.3. "Seen" was run and looked at; "read" is from code; "guess" is neither.
 The probes were in a throwaway copy of the runtime and are not in this branch. Only copies of test saves were used.

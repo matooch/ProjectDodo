@@ -26,6 +26,7 @@
 #include "nvn_frame_cap.h"
 #include "nvn_shaders.h"
 #include "nvn_slow_presents.h"
+#include "nvn_split.h"
 #include "nvn_ultrawide.h"
 #include "nvn_vk.h"
 #include "ui/ui.h"
@@ -1605,7 +1606,7 @@ void slow_presents_check(uint64_t start, int interval, uint64_t shortest, int re
             repeats, slow.present_ms(), 1000.0 / hz, g_sc_images.size());
 }
 
-void gpu_present(uint64_t texture, const int32_t* crop, int interval) {
+void gpu_present(uint64_t texture, const int32_t* crop, int interval, const SplitMark& split) {
     plat::perf_hint_thread();  // the thread that presents takes part in the frame (perf_hint.cpp)
     std::unique_lock lk(g_gpu);
     framegen_update();  // the settings screen's choice, the same for all of this frame's presents (nvn_framegen.cpp)
@@ -1628,6 +1629,12 @@ void gpu_present(uint64_t texture, const int32_t* crop, int interval) {
     drain_objects();  // under the GPU lock, as in gpu_submit
     if (!init()) return;
     if (!async_gpu() || pipelined()) free_retired_images(async_gpu() ? frame_completed() : UINT64_MAX);
+    if (split_marked(split))  // split screen: the frame becomes both views' newest pictures (nvn_split.cpp)
+        if (GpuImage* img = image_of(texture); img && begin()) {
+            split_compose(g_cb, *img, split);
+            if (async_gpu()) frame_submit(VK_NULL_HANDLE, VK_NULL_HANDLE, {}, false);
+            else end_and_wait(VK_NULL_HANDLE, VK_NULL_HANDLE);
+        }
     if (plat::headless()) return present_headless(texture);
     if (plat::window_minimized()) return;
     if (plat::window_generation() != g_window_gen) {  // Android: a new window after home or the lock screen

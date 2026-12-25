@@ -40,16 +40,20 @@ uint64_t g_sampling = 0;
 
 // Scripted input for automated runs: NX_INPUT="3300:A,3900:A,4200:Down,4300:LUp,4400:T640x360" holds the button (A B X Y
 // L R ZL ZR Plus Minus Up Down Left Right; or tilts the left stick: LUp, LDown, LLeft, LRight; or touches the screen at
-// x, y) for 8 frames from the given frame. M<x>x<y> moves the mouse there (button up) on that frame.
+// x, y) for 8 frames from the given frame. M<x>x<y> moves the mouse there (button up) on that frame. A 2 before a
+// button or a stick ("4400:2A") is player 2's, who has a controller from the first such item on.
 struct Scripted {
     uint64_t frame;
     uint64_t buttons;
+    int player = 0;
     int32_t lx = 0, ly = 0;  // left stick (LUp, LDown, LLeft, LRight): full tilt
     int32_t ry = 0;          // right stick (RUp, RDown): the camera's tilt
     bool touch = false;      // T<x>x<y>: a touch at that point of the 1280x720 screen
     bool move = false;       // M<x>x<y>: the mouse moves to that point
     int32_t tx = 0, ty = 0;
 };
+
+std::atomic<bool> g_script_two{false};  // the script has a player 2
 
 std::vector<Scripted> parse_script(const std::string& s, uint64_t base) {
     std::vector<Scripted> v;
@@ -61,10 +65,13 @@ std::vector<Scripted> parse_script(const std::string& s, uint64_t base) {
         size_t colon = item.find(':');
         if (colon != std::string::npos) {
             std::string b = item.substr(colon + 1);
+            const int player = b.size() > 1 && b[0] == '2' ? 1 : 0;  // "2A", "2LUp": player 2's
+            if (player) b.erase(0, 1), g_script_two = true;
             uint64_t bits = b == "A" ? kA : b == "B" ? kB : b == "X" ? kX : b == "Y" ? kY : b == "Plus" ? kPlus :
                             b == "Minus" ? kMinus : b == "Up" ? kUp : b == "Down" ? kDown : b == "Left" ? kLeft :
                             b == "Right" ? kRight : b == "L" ? kL : b == "R" ? kR : b == "ZL" ? kZL : b == "ZR" ? kZR : 0;
             Scripted sc{base + std::strtoull(item.c_str(), nullptr, 10), bits};
+            sc.player = player;
             if (b == "LUp") sc.ly = kStickMax;
             if (b == "LDown") sc.ly = -kStickMax;
             if (b == "LLeft") sc.lx = -kStickMax;
@@ -145,7 +152,7 @@ PadState read() {
     std::vector<Scripted>& script = nx::script();
     poll_live(script);
     for (const auto& s : script)
-        if (g_frame >= s.frame && g_frame < s.frame + 8) p.buttons |= s.buttons;
+        if (!s.player && g_frame >= s.frame && g_frame < s.frame + 8) p.buttons |= s.buttons;
     // NX_INPUT_TRACE=1: each change of the scripted buttons, with the frame and the sample number the game gets.
     static const bool trace = std::getenv("NX_INPUT_TRACE") != nullptr;
     static uint64_t last = 0;
@@ -157,7 +164,7 @@ PadState read() {
     read_pad(p);
     bool stick = false;  // after the pad: the script's stick wins while it holds it; LUp with LLeft is a diagonal
     for (const auto& s : script)
-        if ((s.lx || s.ly || s.ry) && g_frame >= s.frame && g_frame < s.frame + 8) {
+        if (!s.player && (s.lx || s.ly || s.ry) && g_frame >= s.frame && g_frame < s.frame + 8) {
             if (!stick) p.lx = p.ly = p.ry = 0, stick = true;
             if (s.lx) p.lx = s.lx;
             if (s.ly) p.ly = s.ly;
@@ -174,7 +181,18 @@ bool read_player(uint32_t id, PadState& p) {
         p = read();
         return true;
     }
-    if (id >= uint32_t(kMaxPlayers) || !read_player_pad(int(id), p)) return false;
+    const bool scripted = id == 1 && g_script_two;
+    if (id >= uint32_t(kMaxPlayers) || (!read_player_pad(int(id), p) && !scripted)) return false;
+    if (scripted) {
+        std::lock_guard lk(g_script_lock);
+        for (const auto& s : script())
+            if (s.player == 1 && g_frame >= s.frame && g_frame < s.frame + 8) {
+                p.buttons |= s.buttons;
+                if (s.lx) p.lx = s.lx;
+                if (s.ly) p.ly = s.ly;
+                if (s.ry) p.ry = s.ry;
+            }
+    }
     stick_buttons(p);
     return true;
 }

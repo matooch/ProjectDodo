@@ -663,6 +663,7 @@ set(NX_RUNTIME_SOURCES
     runtime/src/nvn/nvn_ultrawide.cpp
     runtime/src/nvn/nvn_present.cpp
     runtime/src/nvn/nvn_framegen.cpp
+    runtime/src/nvn/nvn_split.cpp
     runtime/src/nvn/nvn_temporal.cpp
     runtime/src/nvn/nvn_temporal_dlss.cpp
     runtime/src/nvn/nvn_pipeline_cache.cpp

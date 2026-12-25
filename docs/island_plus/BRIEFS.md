@@ -245,6 +245,39 @@ Out of scope: walking between shop and home, Isabelle (her office never closes, 
 *Done:* five nights in a row both are home while the shop is closed, and never in two places; they talk without selling; the
 shop works every morning; nothing of it is in the save.
 
+**O13 Isabelle at home at night.** Needs O8 (the home) and O12 (how the twins do it).
+*For the player:* from 21:00 to 6:00 Isabelle is at home, in pyjamas. Resident Services stays open with Tom Nook. Sit down at
+Isabelle's empty desk there and you are asked whether to call; on yes the room fades, and Isabelle is at the desk, in pyjamas,
+with everything that desk does. When you leave, Isabelle goes home again.
+
+Tried in the game before this was written (3.0.3):
+- The office places Isabelle with one call of the actor maker (0x6402e0, `sza/AIC:Special/AIF:AI_NPC_Sza`, stage `IdrOffice01`).
+  Left out, the room loads and Tom Nook works as always.
+- A stage change to the same room (`homes_game.go`) places both again, with the game's own fade. That is the call.
+- Outfits are rows of `NpcSpClothSetParam` (0 summer, 1 winter). The game has no pyjamas for Isabelle, and the players' pyjama
+  tops have no model that fits: nothing is worn then. The players' loungewear shirt and shorts, slippers and nightcap do fit.
+
+Holes and what is done about each:
+
+| Hole | Answer |
+|---|---|
+| The outfit rows are also read for the morning announcement and for events | Which clothes is decided at each making of Isabelle, never left changed |
+| Isabelle works at the countdown (31 December) and at fireworks | The event wins: with an Isabelle outdoors, nobody is at home and the office is the game's own |
+| Tom Nook introduces Isabelle on the first visit, and starts the island evaluation with Isabelle beside them | At the desk also at night until those are behind every player in the room |
+| Resident Services is still a tent, so Isabelle is not on the island | At home only once the game says Isabelle was heard by anyone (`SzaTaled1stTimeAnyPlayer`) |
+| No home was built, or it was taken away | At the desk day and night, as in the game |
+| 21:00 or 6:00 passes with the player inside | Nothing changes until the player leaves, as with the twins |
+| Called, and at home at the same time | Not possible to see: the call lasts until the player leaves the office |
+| The day begins at 5:00, home lasts until 6:00 | The announcement is a scene of its own and does not ask who is where |
+| The player says no | Not asked again before standing up |
+| Two features change what characters at home say and do | One file for both, `at_home.luau`; the twins and Isabelle only say who, when and what |
+| Online | The game's own office, as the mod is not active |
+
+Settings: `isabelle_home` and `isabelle_pajamas`, both on. Nothing in the save.
+Out of scope: the walk between home and office, seeing Isabelle arrive through the door, sleeping in a bed.
+Test: enter home and office at 20:50, 21:10, 3:00 and 6:10; call, use the desk, leave, go home; say no; New Year's Eve; first
+visit; the announcement in day clothes; decorating with Isabelle there; no home; settings off; the twins as before.
+
 ## On hold
 
 **O11 One inside, one outside.** Future nice-to-have: do not start without the user's go. Needs O10 steps 1 to 4. Research spike, then go or no-go. O10 must not depend on it.

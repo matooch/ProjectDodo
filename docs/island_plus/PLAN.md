@@ -139,6 +139,7 @@ D1, D2 and D4 are confirmed. D20 is decided. D3 and D19 are decided: one instanc
 | D18 | Redd | Beside the day's normal visitor. Fakes stay, at least one genuine piece the museum lacks each day | Genuine art only |
 | D19 | If one game cannot hold two places | **Decided:** one shared island. Both players are full residents. They enter buildings together | Linked copies, only if the second camera itself fails |
 | D20 | Nook's Cranny while the twins have a home | Decided: closed from 22:00 to 8:00, the twins are at home then | Never closed, the twins never home |
+| D21 | Isabelle at night | Decided: at home from 21:00 to 6:00 once there is a home; Resident Services stays open, and Isabelle can be called there | Always at the desk |
 
 ## 7. Order of work
 

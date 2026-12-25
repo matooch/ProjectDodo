@@ -62,9 +62,20 @@ Milliseconds are processor time for each frame, of 8.3. So each player gets 60 p
 millisecond on the main thread, and two worker threads go from about 1 ms to 2 or 3. The highest possible rate was not found:
 the display's tick holds the game at 120. Built-in Radeon: 34 to 44 frames a second in the 120 fps game, 30 in the 30 fps one.
 
+## The clock, the map and the phone sign
+
+They look and sit as in one picture, over both halves, and come and go as the game has it: when the main player stands still.
+What the second player does makes no difference.
+
+- The game draws its UI over the finished scene, after the tonemap. `split_before_ui` runs in between: it lays the newest scene of
+  both views under the corners where the signs go (`kBands`), so the game itself draws and fades them over both, in every frame.
+- Outside those corners the UI belongs to a view (the marker over the main player, a name over a head) and is shown with it.
+- The scene is linear RGB10A2 and the window's picture encoded RGBA8, so there is a kept picture of each. While a view slides, what was
+  under its corners is taken from the first and encoded.
+- Something tied to a place in the world that comes under a corner can flicker there, as each view has it elsewhere. Not seen yet.
+
 ## Not done, or not known
 
-- The clock, the map and the phone sign sit in the corners, which two views cut off.
 - Temporal antialiasing, upscaling and frame generation are not switched off by the setting. They use the frame before, which is
   the other player's: leave them off. Not tried together.
 - Only two views: a third or fourth player has none.

@@ -15,6 +15,7 @@
 
 #include "nvn_draw_state.h"
 #include "nvn_ultrawide.h"
+#include "nvn_split.h"
 #include "platform.h"
 
 namespace nx::nvn {
@@ -1377,11 +1378,14 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
     *g_draw_layout = layout.layout;
     draw_issue(cb, t, indexed, c, in, vs, fs, ui_x);
     if (fs && temporal_is_tonemap(fs->hash)) temporal_tonemap_done();  // the upscaled picture read (temporal_sample_redirect)
-    // AMD frame generation's HUD-less picture: the tonemap's output before the UI goes over it (nvn_temporal.cpp).
-    if (fs && ffx_fg_on() && temporal_is_tonemap(fs->hash) && t.color_count && t.colors[0])
+    // The scene is done and the UI goes over it: split screen lays both views under it (nvn_split.cpp), and AMD frame
+    // generation takes its HUD-less picture (nvn_temporal.cpp).
+    const bool split = fs && split_scene_done(fs->hash), hudless = fs && ffx_fg_on() && temporal_is_tonemap(fs->hash);
+    if ((split || hudless) && t.color_count && t.colors[0])
         if (GpuImage* screen = image_of(t.colors[0])) {
             draw_end_rendering(cb, 6);
-            temporal_after_tonemap(cb, *screen);
+            if (split) split_before_ui(cb, *screen);
+            if (hudless) temporal_after_tonemap(cb, *screen);
             prep.valid = false;  // the pass is not open any more
             return true;
         }

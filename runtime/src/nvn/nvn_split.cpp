@@ -273,7 +273,7 @@ void apply_camera(CPU& c, uint64_t address, Fn original, int) {
             const int s = get_at<int32_t>(actor + 0x280);
             changed |= s != states[i], states[i] = s;
         }
-    if (tracing() && first && (changed || g_frame_no % 600 == 0))
+    if (tracing() && first && (changed || g_frame_no % 60 == 0))
         log("split: frame %llu %s camera %d at %.1f %.1f %.1f pos %.1f %.1f %.1f, views at %.1f %.1f, %.1f %.1f, players %s",
             (unsigned long long)g_frame_no, whole ? "main's" : two ? "two views" : "one", states[8], double(at.x), double(at.y), double(at.z),
             double(pos.x), double(pos.y), double(pos.z), double(g_follow[0].at.x), double(g_follow[0].at.z),
@@ -332,9 +332,19 @@ bool on() {
 }
 
 // ---- the picture (replay thread, under the GPU lock) -----------------------------------------------------------------
-GpuImage g_both;   // the newest picture of both views, side by side
-GpuImage g_black;  // for the line between them
-bool g_kept = false, g_blackened = false;
+// The newest picture of both views, side by side, and the black for the line between them
+struct Both {
+    GpuImage image, black;
+    bool kept = false, blackened = false;
+};
+Both g_shown;  // as shown, in the window's format
+Both g_scene;  // before the game draws its UI, in the scene's format
+
+// The scene is kept in linear light, the window's picture encoded in an RGBA8 one: ours is its sRGB variant, the same for copies,
+// and `convert` encodes what it writes. (With HDR both are linear RGBA16F.)
+VkFormat kept_format(const GpuImage& src) {
+    return src.format == VK_FORMAT_R8G8B8A8_UNORM ? VK_FORMAT_R8G8B8A8_SRGB : src.format;
+}
 
 bool make_image(GpuImage& image, const GpuImage& src, uint32_t width) {
     VkDevice d = vk_device();
@@ -346,7 +356,7 @@ bool make_image(GpuImage& image, const GpuImage& src, uint32_t width) {
         image = {};
     }
     VkImageCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
-    ci.imageType = VK_IMAGE_TYPE_2D, ci.format = src.format, ci.extent = {width, src.height, 1};
+    ci.imageType = VK_IMAGE_TYPE_2D, ci.format = kept_format(src), ci.extent = {width, src.height, 1};
     ci.mipLevels = 1, ci.arrayLayers = 1, ci.samples = VK_SAMPLE_COUNT_1_BIT, ci.tiling = VK_IMAGE_TILING_OPTIMAL;
     ci.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     if (p_vkCreateImage(d, &ci, nullptr, &image.image) != VK_SUCCESS) return false;
@@ -360,69 +370,148 @@ bool make_image(GpuImage& image, const GpuImage& src, uint32_t width) {
         return false;
     }
     p_vkBindImageMemory(d, image.image, image.memory, 0);
-    image.format = src.format, image.width = width, image.height = src.height;
+    image.format = kept_format(src), image.width = width, image.height = src.height;
     return true;
 }
 
-void copy(VkCommandBuffer cb, GpuImage& from, GpuImage& to, int32_t from_x, int32_t to_x, uint32_t w) {
+void copy(VkCommandBuffer cb, GpuImage& from, GpuImage& to, int32_t from_x, int32_t to_x, uint32_t w, int32_t y = 0,
+          int32_t h = 0) {  // h = 0: all of it
     transition(cb, from, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
     transition(cb, to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     VkImageCopy r{};
     r.srcSubresource = r.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    r.srcOffset = {from_x, 0, 0}, r.dstOffset = {to_x, 0, 0}, r.extent = {w, from.height, 1};
+    r.srcOffset = {from_x, y, 0}, r.dstOffset = {to_x, y, 0}, r.extent = {w, h ? uint32_t(h) : from.height, 1};
     p_vkCmdCopyImage(cb, from.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                      1, &r);
+}
+
+// The same place of a picture in another format
+void convert(VkCommandBuffer cb, GpuImage& from, GpuImage& to, int32_t x, int32_t y, int32_t w, int32_t h) {
+    transition(cb, from, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    transition(cb, to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    VkImageBlit r{};
+    r.srcSubresource = r.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    r.srcOffsets[0] = r.dstOffsets[0] = {x, y, 0}, r.srcOffsets[1] = r.dstOffsets[1] = {x + w, y + h, 1};
+    p_vkCmdBlitImage(cb, from.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                     1, &r, VK_FILTER_NEAREST);
+}
+
+// The game's signs over the whole width: the phone, the clock, Bells and miles, the map. Between left and right a band is
+// the views' own (a player's marker, words over a head). Parts of the picture.
+struct Band {
+    float top, bottom, left, right;
+};
+constexpr Band kBands[] = {{0, 0.2f, 0.24f, 0.84f}, {0.2f, 0.66f, 0, 1}, {0.66f, 0.78f, 0, 0.76f}, {0.78f, 1, 0.245f, 0.76f}};
+int32_t part(float of, uint32_t size) { return int32_t(std::lround(of * float(size))); }
+
+SplitMark g_replayed;  // of the submit being replayed
+bool g_under = false;  // split_before_ui was there for the frame
+
+// Made for pictures like `src`, the black filled in. False: no memory, the next frame tries again
+bool ready(VkCommandBuffer cb, Both& b, const GpuImage& src) {
+    if (b.image.width != src.width || b.image.height != src.height || b.image.format != kept_format(src)) {
+        b.kept = b.blackened = false;
+        if (!make_image(b.image, src, src.width) || !make_image(b.black, src, 2 * std::max(1u, src.width / 960))) {
+            b.image.width = 0;
+            return false;
+        }
+    }
+    if (!b.blackened) {
+        transition(cb, b.black, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        VkClearColorValue black{{0, 0, 0, 1}};
+        VkImageSubresourceRange all{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        p_vkCmdClearColorImage(cb, b.black.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &all);
+        b.blackened = true;
+    }
+    return true;
+}
+
+// The view's part of `src` into the picture of both, and the line between them. `middle`: without the signs' corners.
+void put_view(VkCommandBuffer cb, Both& both, GpuImage& src, const SplitMark& m, bool middle) {
+    const int32_t width = int32_t(src.width);
+    const auto put = [&](GpuImage& from, int32_t from_x, int32_t to_x, int32_t w, int32_t y, int32_t h) {
+        w = std::min({w, width - to_x, int32_t(from.width) - from_x});
+        if (w <= 0) return;
+        transition(cb, both.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);  // a barrier: copies here may overlap
+        copy(cb, from, both.image, from_x, to_x, uint32_t(w), y, h);
+    };
+    // One picture until now: it is still there where the other view's first one is to come
+    if (!both.kept) put(src, 0, 0, width, 0, 0);
+    both.kept = true;
+    const int32_t line = std::clamp(part(m.line, src.width), 0, width), from = std::clamp(part(m.from, src.width), 0, width);
+    const int32_t to_x = m.right ? line : 0, w = m.right ? width - line : line;
+    if (!middle) put(src, from, to_x, w, 0, 0);
+    else
+        for (const Band& b : kBands) {
+            const int32_t end = std::min(from + w, width), y = part(b.top, src.height), h = part(b.bottom, src.height) - y;
+            const int32_t left = std::clamp(part(b.left, src.width), from, end), right = std::clamp(part(b.right, src.width), left, end);
+            put(src, left, to_x + left - from, right - left, y, h);
+            // What is under the signs comes from the picture without them: a view that slides has it elsewhere
+            const auto under = [&](int32_t x, int32_t to) {
+                if (to <= x) return;
+                transition(cb, both.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+                convert(cb, g_scene.image, both.image, to_x + x - from, y, to - x, h);
+            };
+            under(from, left), under(right, end);
+        }
+    if (const int32_t gap = int32_t(std::lround(m.gap * float(std::max(1u, src.width / 960)))); gap > 0) {
+        const int32_t left = std::max(0, line - gap);
+        put(both.black, 0, left, line + gap - left, 0, 0);
+    }
+}
+
+// The mark of the frame that is drawn now and shown at the next present
+SplitMark mark_shown() {
+    return g_frame_no >= uint64_t(lag()) ? g_marks[(g_frame_no - uint64_t(lag())) % 8] : SplitMark{};
 }
 
 }  // namespace
 
 SplitMark split_present() {
     if (!on()) return {};
-    const SplitMark m = g_frame_no >= uint64_t(lag()) ? g_marks[(g_frame_no - uint64_t(lag())) % 8] : SplitMark{};
+    const SplitMark m = mark_shown();
     g_marks[++g_frame_no % 8] = {};  // one picture, unless its camera says otherwise
     return m;
 }
 
 bool split_marked(const SplitMark& m) {
-    if (!m.split) g_kept = false;
+    if (!m.split) g_shown.kept = g_scene.kept = g_under = false;
     return m.split;
 }
 
 void split_compose(VkCommandBuffer cb, GpuImage& src, const SplitMark& m) {
-    if (src.layout == VK_IMAGE_LAYOUT_UNDEFINED) return;
-    const int32_t width = int32_t(src.width), full_gap = int32_t(std::max(1u, src.width / 960));
-    if (g_both.width != src.width || g_both.height != src.height || g_both.format != src.format) {
-        g_kept = g_blackened = false;
-        if (!make_image(g_both, src, src.width) || !make_image(g_black, src, uint32_t(2 * full_gap))) {
-            g_both.width = 0;  // the next frame tries again
-            return;
-        }
+    if (src.layout == VK_IMAGE_LAYOUT_UNDEFINED || !ready(cb, g_shown, src)) return;
+    // The corners of `src` are finished already when split_before_ui saw this frame: both views with the game's signs on
+    // them. The view's own copy goes without its corners, as those signs would slide along with it.
+    put_view(cb, g_shown, src, m, g_under);
+    for (const Band& b : kBands) {
+        const int32_t x = g_under ? part(b.left, src.width) : 0, to = g_under ? part(b.right, src.width) : int32_t(src.width);
+        copy(cb, g_shown.image, src, x, x, uint32_t(to - x), part(b.top, src.height), part(b.bottom, src.height) - part(b.top, src.height));
     }
-    if (!g_blackened) {
-        transition(cb, g_black, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-        VkClearColorValue black{{0, 0, 0, 1}};
-        VkImageSubresourceRange all{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-        p_vkCmdClearColorImage(cb, g_black.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &all);
-        g_blackened = true;
+    g_under = false;
+}
+
+SplitMark split_submit() { return on() ? mark_shown() : SplitMark{}; }
+void split_allow(const SplitMark& m) { g_replayed = m; }
+
+// The two tonemap shaders of the game (as temporal_is_tonemap): the scene is done, its UI is drawn over it.
+bool split_scene_done(const std::string& fs) {
+    return g_replayed.split && (fs == "64ae17e74cc3b846" || fs == "3e1bdb382f32d6fe");
+}
+
+void split_before_ui(VkCommandBuffer cb, GpuImage& screen) {
+    const VkImageLayout was = screen.layout;
+    if (!ready(cb, g_scene, screen)) return;
+    put_view(cb, g_scene, screen, g_replayed, false);
+    const int32_t width = int32_t(screen.width);
+    for (const Band& b : kBands) {
+        const int32_t y = part(b.top, screen.height), h = part(b.bottom, screen.height) - y;
+        const int32_t left = part(b.left, screen.width), right = part(b.right, screen.width);
+        if (left > 0) copy(cb, g_scene.image, screen, 0, 0, uint32_t(left), y, h);
+        if (right < width) copy(cb, g_scene.image, screen, right, right, uint32_t(width - right), y, h);
     }
-    // One picture until now: it is still there where the other view's first one is to come
-    const auto copy_to_both = [&](GpuImage& from, int32_t from_x, int32_t to_x, int32_t w) {
-        w = std::min({w, width - to_x, int32_t(from.width) - from_x});
-        if (w <= 0) return;
-        transition(cb, g_both, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);  // a barrier: copies here may overlap
-        copy(cb, from, g_both, from_x, to_x, uint32_t(w));
-    };
-    if (!g_kept) copy_to_both(src, 0, 0, width);
-    g_kept = true;
-    const int32_t line = std::clamp(int32_t(std::lround(m.line * float(width))), 0, width);
-    const int32_t from = std::clamp(int32_t(std::lround(m.from * float(width))), 0, width);
-    if (m.right) copy_to_both(src, from, line, width - line);
-    else copy_to_both(src, from, 0, line);
-    if (const int32_t gap = int32_t(std::lround(m.gap * float(full_gap))); gap > 0) {
-        const int32_t left = std::max(0, line - gap);
-        copy_to_both(g_black, 0, left, line + gap - left);
-    }
-    copy(cb, g_both, src, 0, 0, src.width);
+    transition(cb, screen, was == VK_IMAGE_LAYOUT_UNDEFINED ? VK_IMAGE_LAYOUT_GENERAL : was);
+    g_under = true;
 }
 
 }  // namespace nx::nvn

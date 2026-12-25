@@ -12,8 +12,10 @@ local NPC = 10 -- the profile of every character
 local NAME_SIZE = 0x80
 local SPACE = 10 -- one place of a room's floor
 local CHECK = 30 -- frames between two looks at whether the home stands
--- A short conversation of theirs, of one message; what it says is ours
-local FLOW, ENTRY = "SNPC_rcm_00_Common", "rcm_Common_End"
+-- They walk about as villagers do, and answer with a short conversation of theirs: one message, and what it says is ours
+local AT_HOME = {
+    StateName = "cBlockWander", TalkEventFlowName = "SNPC_rcm_00_Common", TalkEntryPointName = "rcm_Common_End",
+}
 local MESSAGE = "TalkSNpc/rcm/SP_rcm_00_common:905"
 local STRING, NAME_STRING = 0x4ab2020, 0x4ab2d88 -- where the vtables of the game's strings are
 local HOURS_NAME = 0xd0 -- in the question for a shop's hours
@@ -58,7 +60,7 @@ local function isShopClosed()
 end
 
 local function make(parent, label, x, z)
-    -- The other half of the name is how they behave: they wait, and look at who comes
+    -- The other half of the name is how they behave: AT_HOME, and they look at who comes
     local name = `{label}/AIC:Special/AIF:AI_NPC_Rct`
     local from = types.TwinsMake.temp()
     for at = from._address, from._address + types.TwinsMake.size - 4, 4 do
@@ -147,7 +149,7 @@ function twins.setup(ctx)
     local decided = false -- who is home was decided for this visit
     local turn, saying = 0, false
 
-    types.InteriorGuideSeq.enterAppear:after(function()
+    local function begin()
         isDecorating = true
         if isHere() then
             local both = theirs()
@@ -156,26 +158,31 @@ function twins.setup(ctx)
                 Home.delete(one._address)
             end
         end
-    end)
-    types.InteriorGuideSeq.enterDisappear:after(function()
+    end
+    local function finish()
         if isDecorating and isHere() then
             decided, isDecorated = false, true
         end
         isDecorating = false
-    end)
+    end
+    types.InteriorGuideSeq.enterAppear:after(begin)
+    types.InteriorGuideSeq.enterDisappear:after(finish)
 
     -- At home their words are ours, and nothing is sold
     acnh.actions.NpcChangeAIState.run:replace(function(original, action, place)
-        local flow = action:get("TalkEventFlowName")
-        if flow ~= "SNPC_rct" or not isHere() then
+        if not isHere() or action:get("TalkEventFlowName") ~= "SNPC_rct" then
             return original(action, place)
         end
-        local entry = action:get("TalkEntryPointName")
-        action:set("TalkEventFlowName", FLOW)
-        action:set("TalkEntryPointName", ENTRY)
+        -- The flow is the game's own copy, which it reads again elsewhere: what was there goes back
+        local were = {}
+        for name, value in AT_HOME do
+            were[name] = action:get(name)
+            action:set(name, value)
+        end
         original(action, place)
-        action:set("TalkEventFlowName", flow)
-        action:set("TalkEntryPointName", entry)
+        for name, value in were do
+            action:set(name, value)
+        end
     end)
     acnh.actions.OpenMessageWindow.start:before(function(action)
         saying = isHere() and action:get("MessageID") == MESSAGE

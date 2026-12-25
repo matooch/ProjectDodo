@@ -1,17 +1,19 @@
 # One inside, one outside: result of the study (O11)
 
-**Go, after the second gate (25 December 2026).** The four questions that could have ended it were tried in the probe, and none did.
-Two residents were apart, one on the island and one in a building with its staff. Each changed something, they joined, saved
-and restarted, and nothing was lost or doubled. The gate shows that it can be built. It is a probe, not a feature.
+**Go, after the third gate (25 December 2026).** Storage and decorating while apart work, and nothing was lost by it.
+It is still a probe, not a feature: the players were split and joined by hand through the phone.
 
-| Part of the gate | Result |
+| Third gate | Result |
 |---|---|
-| 1. Stable turns | **Go.** 30 minutes, no hang, memory nearly flat |
-| 2. Joining again | **Go, with a rule:** never split or join while anything is in progress. Storage and decorating not tried |
-| 3. A door while the other plays | **Go.** The other player stands still for 0.5 to 0.8 seconds at each door |
-| 4. Sound | **Go by the numbers.** Nobody has listened to it |
+| 1. Storage and decorating while apart | **Go.** All counts right after joining, saving and a restart |
+| 2. Both changing the island | **Go, with a rule:** join at the door. Two players taking one item in the same frame doubled it |
+| 3. Saving and a new day while apart | **Go.** Every save was whole; the day's work ran only once each time, in two tries |
+| 4. Joining from inside a building | **Works** through the phone. Our own way is still to be found |
+| 5. Furnished homes, finished museum | **Go** at 30 fps. Hardly measured at 120, and no home packed with furniture |
+| 6. The 30 minutes, two residents | **Go.** No hang, no fault; 114 turns a second on average instead of 120 |
+| 7. Letters, name tags | **Found and answered** in the probe |
 
-Still against it: one graphics fault without an explanation, and wrong letters in texts (see "What is still wrong").
+The second gate (stable turns, joining, doors, sound) is further down. Nobody has listened to the sound yet.
 
 **Decided by the user (25 December 2026):**
 - One running program that holds **two whole states of the game** and swaps them each frame is accepted. It is not two linked
@@ -83,7 +85,7 @@ Both places had the same resident. A second test game ran for much of the time.
 - 120 turns a second while one was in the shop. Later both were on the island and it was 104 on average.
   That is not a slow leak: the graphics objects to swap went from 4,000 to 10,900 in one step and stayed there.
 - 132 turns were put off because a thread was not ready. Three times both players stood still for up to 3 seconds.
-  That was a wait in the probe, removed afterwards (part 3). The 30 minutes were not repeated with the newer build.
+  That was a wait in the probe, removed afterwards (part 3). The 30 minutes were run again on the newer build: third gate, part 6.
 
 The causes, all in the probe and not in the game:
 
@@ -115,7 +117,6 @@ and an item given to player 2 but no trade, also lost nothing.
   gift was given twice (two hats in the pockets). So: no split and no join while a talk, menu or animation is running.
 - **Not nice yet:** calling goes through the phone and a loading picture, and puts both on the plaza. A feature needs its own
   way, which is not written. Ending the session also put player 1 in front of their tent.
-- **Not tried:** storage, decorating, both changing the island itself, saving while apart, a new day while apart.
 
 ### 3. A door while the other plays
 
@@ -125,8 +126,8 @@ tent, and player 2 leaving the tent through its real door. No crash, no hang; bo
 - The other player stands still for about 0.5 seconds going in and 0.6 to 0.8 going out. It was 6.4 seconds at first, because the
   probe waited for a thread that waited for the game. Without a second place the same door has no such pause.
 - Guess: loading in smaller pieces between turns would shorten it further. Not tried.
-- After leaving, there are **two live copies of the island** until the players are joined. What player 2 changes there was not tested;
-  the safe rule is to join at the door.
+- After leaving, there are **two live copies of the island** until the players are joined. See the third gate;
+  the rule is to join at the door.
 
 ### 4. Sound
 
@@ -134,12 +135,126 @@ Seen in the log: at 120 turns a second both places made all their sound on time,
 without gaps. In the 30 minutes it ran dry in 10 of 196 ten-second windows, once or twice each. The abort came from a work buffer that was not swapped.
 Doors work with sound on. **Not listened to**, and which place should be louder is not decided.
 
+## The third gate
+
+"Counted" means pockets, storage, room and ground of both residents, before the join and again after joining, saving and
+restarting the **ordinary** build. The items to start with were given by a script; all that follows was done with the buttons.
+
+### 1. Storage and decorating while apart
+
+Seen: player 2 went into their home by the real door while player 1 walked, opened pockets, placed one thing and dropped another.
+Player 2 took out of storage and put in, used decorating mode, changed wallpaper and floor (the old ones went to storage),
+turned, moved, placed and picked up furniture.
+
+- Counted: all equal. One item more was a villager's present, given once.
+- In the other player's home, player 2 can walk about, but storage and decorating do nothing, as in the normal game.
+- Each resident has a storage of their own. Player 1 at a storage shed and player 2 at the storage page at home, both open, putting in and
+  taking out at the same moment: counted right. So "both use one storage" does not come up between two residents.
+
+### 2. Both changing the island
+
+After player 2 comes out there are two live islands until the join.
+
+- The ground is one for both, as it is in the save. What one drops the other's game knows at once, but **does not draw**, and a taken item
+  stays as a ghost, until that island is loaded again. Coming out of a door loads it.
+- Both picking up the same branch **in the same frame: two branches**. A few seconds apart, in either order: the second gets
+  nothing. Times in between were not tried.
+- What both did on the two islands (shed, furniture, branches) was right after the join and a restart.
+- Both shaking the same peach tree, a few seconds apart: three peaches, not six. The second player still sees the fruit on the tree.
+- Not tried: digging, terrain, trees and flowers changed by both.
+
+So the rule stays: join at the door. Until then the wrong picture and the same-frame case are real.
+
+### 3. Saving and a new day while apart
+
+| Case | Seen |
+|---|---|
+| Autosave with player 2 inside, two of them, each copied when written and started on the ordinary build | Both held what each player had at that moment |
+| Player 1 presses Minus, "Save and end", with player 2 inside | "Save complete"; all counts right after a restart |
+| 5:00 with player 1 outside and player 2 inside | Player 1 got the morning announcement, player 2 played on. The day's work ran once |
+| Player 2 comes out after it | Their own announcement; the work was called with "0 days", so nothing a second time |
+| 5:00 with both on the island | The first did the day's work, the second got "0 days" |
+| Save after the first new day, not joined; and joined after the second | Counted: all equal |
+
+- There is one save for both, and it is written by whichever place saves. "Save and end" ends only the place that asked; a feature must end both.
+- Not tried: 5:00 in the middle of a talk or while decorating, the 20-minute day as a speed (the clock was set to 4:58:30
+  instead), a holiday, a shop closing with someone in it.
+
+### 4. Joining from inside a building
+
+- Seen: joined while player 2 was still in their home, right after decorating. Counted: all equal.
+- Seen: player 1 can make the call from inside their own home. The loading picture still comes, and both then stand on the plaza.
+- So a party in the room where they are is nothing the call can give.
+- Read, in the flow `System_SharePlay_Entry`: the call is "prepare the entry", choose a resident, then a change of stage to
+  `cGrowUpPlayerSwitch`, where the controllers are asked for. Leaving is "quit", then the same change of stage.
+  It is refused in dreams, online, on other islands, in a birthday room and while a villager's home is being decorated.
+- Read: a follower has states for starting outdoors and starting indoors, so the game can begin a party in a room.
+- Guess: a join of our own is "prepare the entry" with the resident chosen by us, then the ordinary change of stage of a door in place
+  of `cGrowUpPlayerSwitch`. What must be found: where the list of players is kept, how the second controller gets
+  its resident, and whether any change of stage brings in the second player. If so, player 1's place loads once more at each join,
+  which is a fade and not only half a second.
+
+### 5. Large buildings
+
+30 fps game, RTX 3090, the island in the other place. All held 30 turns a second, except in the seconds of loading (22 to 25):
+
+| Place | Graphics objects | Time for them | Memory of the program |
+|---|---|---|---|
+| Finished museum, entrance | 14,452 | 2.8 ms | 5.96 GB |
+| Fish, full collection | 14,371 | 3.3 ms | 6.16 GB |
+| Insects, full collection | 14,832 | 3.4 ms | 6.31 GB |
+| Fossils, full collection | 15,622 | 4.3 ms | 5.95 GB |
+| Nook's Cranny, large | 15,458 | 3.1 ms | 5.98 GB |
+| Able Sisters | 13,819 | 4.2 ms | 6.03 GB |
+| Resident Services, building | 15,462 | 4.5 ms | 5.94 GB |
+| A villager's furnished home | 499 | 0.3 ms | 5.94 GB |
+| Isabelle's home, one piece in it | 247 | 0.2 ms | 5.92 GB |
+
+- "Full collection" is 316 pieces written into a copy of the save.
+- The museum showed a new hang: a worker thread that ended in one place could not be ended in the other. Answered in the probe, by keeping
+  what each thread number means per place; the walk through the halls then ran without one.
+- Two buildings at once (fossils and a home) also ran and drew right; it came about by mistake and was not tested further.
+- Not seen: the art hall, the cafe, a home packed with furniture, upper floors.
+- Read from the numbers: at 120 fps a turn has 8.3 ms. The game's 4 and these 4 to 5.5 do not fit well, so large buildings would run
+  somewhat under 120. This was measured only for two islands (part 6).
+
+### 6. The 30 minutes, two residents
+
+Seen: 28 minutes from 19:20 to 19:48, two residents on the island at the 120 fps game, walking and opening pockets and phone. No hang, no crash,
+no fault of the card. Another test game ran for most of the time.
+
+- 114.5 turns a second on average; 589 of 805 readings were under 119. So 57 pictures a second for each player, not a full 60.
+- Memory 6.10 GB after half a minute, 6.15 after 18 minutes, and the same at the end.
+- The worst turn took 12 ms. 376 turns were put off. Sound ran dry in 20 of 198 ten-second windows.
+- Both stayed on the island. Going through doors was not part of it.
+- Joined afterwards, saved and restarted on the ordinary build: both residents had exactly what they started with.
+
+### 7. The faults of the second gate
+
+- **"KIND violation" was a mistake of the test.** A script had been stopped before the split, and turns were made without one. Doing that again brings
+  the fault, two of two. Turns right after a real split, both on the island: 0 faults in 20 fresh starts. The probe now refuses such a turn.
+- **Letters.** The game draws letters with the processor into large shared pictures. Memory was kept per place, but the picture on the
+  graphics card was one, so one place's letters landed in the other's. With a picture for each place, menus, talks and
+  name tags were right in all pictures looked at, with both places drawing text.
+
+### What of the probe can stay
+
+| Can be kept (to be cleaned up) | Must be written again |
+|---|---|
+| Swapping memory by address; a turn only when all shared threads rest at the same point | Starting and steering by command files and lists in the environment |
+| Stack, registers and thread number per place | Fixed addresses and thread numbers of this one version |
+| Command lists, put-away graphics objects and letter pictures per place | Splitting and joining through the phone's menus |
+| Sound made per place and mixed; a turn put off instead of waited for | Which controller belongs to whom |
+
+With the split screen as it is in `island-plus` now, three things have to fit together: a half is a place and not a camera, the clock, map and phone
+sign over both halves must be drawn once from one of the places, and the 95 and 70 units of splitting must not act while apart.
+This branch has that split screen merged in, but the probe was not built on it.
+
 ### What is still wrong
 
-1. **A graphics fault.** Once the card reported an error ("KIND violation") and the game stopped. Turns had been started right after
-   the split, with both on the island. It did not come back in the later runs, but the cause is not known.
-2. **Text.** Letters and name tags are wrong in some pictures while both places are drawn. Guess: they share one picture of the letters.
-3. **Speed** with two islands or a large building, and on other cards (below).
+1. **The split and join** are the game's phone menus, with a loading picture and both moved to the plaza.
+2. **One item taken by both in the same frame** is doubled, and changes of the other are not drawn, while both are on the island unjoined.
+3. **Speed** at 120 fps with two islands or a large building, and on other cards.
 
 ## Player 2 as a full player
 
@@ -148,7 +263,7 @@ the buttons for pockets, phone or talk gets nothing. Whoever is leader has all o
 (flow `System_SharePlay_Entry`; player states 7 and 8, read).
 
 So when apart, each player is the leader of their own place. Seen with two residents for pockets, phone and trading;
-storage and decorating should follow, but that is a guess.
+storage and decorating too (third gate).
 **When both are in one place, player 2 is a follower** without pockets or phone, as in the normal game. Settled: the user
 accepts this (25 December 2026). Apart, each is the leader of their own place.
 
@@ -156,14 +271,14 @@ accepts this (25 December 2026). Apart, each is the leader of their own place.
 
 | Hole | Answer |
 |---|---|
-| Both go into the same building | They must be joined first. Joining works on the island; inside a building it was not tried |
+| Both go into the same building | They must be joined first. Joining with player 2 inside works, through the phone |
 | One comes out while the other is far away | Coming out works. Joining puts both on the plaza; keeping them where they are needs our own way |
-| Both decorate, or one decorates the home the other is in | In two homes: likely possible, not tried. In one home: one at a time, as player 2 is a follower there |
-| Both use one storage | Unknown. The save can be shared, but an open storage page may hold its own copy. One at a time is the safe rule |
+| Both decorate, or one decorates the home the other is in | Only the owner can decorate a home, so in one home it does not come up. Both decorating their own at once: likely, not tried |
+| Both use one storage | Does not come up: each resident has their own. Both open at once was counted right |
 | Same character for both, or needed in two places | Possible to happen: each state has its own characters. Keeping each in one place needs our own rule; not tried |
-| Bells and items in both places at once | Seen right with two residents, after a restart too. Both changing the island: unknown |
-| Saving and leaving while apart | Unknown |
-| 5:00, holidays, a shop closing | Unknown. Each state has its own clock and events; both must be joined first |
+| Bells and items in both places at once | Right after a restart, also with both changing the island. Exception: one item taken by both in the same frame |
+| Saving and leaving while apart | Saves are whole. "Save and end" ends one place only; it must end both |
+| 5:00, holidays, a shop closing | A new day works apart and is done once. Holidays and closing shops: not tried |
 | Clock stands still in menus and decorating | Likely possible per place, as each has its own; not tried. The two clocks must then be kept equal |
 | Light, rain, music, sounds | Light seen right in each half. Rain unknown. Sound runs in both, not listened to |
 | One leaves, or a controller goes off | Seen: when a controller is missing the game ends the party and goes back to the last auto-save. This must be caught while apart |
@@ -173,23 +288,21 @@ accepts this (25 December 2026). Apart, each is the leader of their own place.
 
 ## The parts, in order
 
-The second gate is passed. What is left, nothing of it begun:
+The third gate is passed. What is left, nothing of it begun:
 
-1. **Turns made properly** in the runtime instead of the probe: the graphics fault, the letters, the 30 minutes again. *Risk: medium.*
-2. **Our own split and join**, without phone, loading picture or moving anybody, and only when nothing is in progress.
-   *Risk: high; only the game's own way has been shown, and a mistake here damages an island.*
+1. **Our own split and join**, without phone, loading picture or moving anybody, and only when nothing is in progress.
+   *Risk: high; only the game's own way has been shown.* It comes first, since all else depends on it.
+2. **Turns made properly** in the runtime instead of the probe, on the split screen of `island-plus`. *Risk: medium.*
 3. **Doors**: split and join at a real door, a shorter pause. *Risk: medium.*
-4. **Storage and decorating** while apart, the first thing the user asked for inside. *Risk: medium; not tried.*
-5. **Speed**: the Able Sisters, two islands, game speed for 60 updates a place. *Risk: medium.*
-6. **The rules** of the table above: characters, storage, clock, 5:00, leaving, saving. *Risk: medium, much work.*
-7. **Every building**, furnished homes and the finished museum included, then the 30 minutes of the brief. *Risk: medium.*
+4. **The rules** of the table above: characters, leaving, controllers, the same item at once, clock. *Risk: medium, much work.*
+5. **Speed** at 120 fps with large buildings, game speed for 60 updates a place. *Risk: medium.*
+6. **Every building**, with the staff, then the 30 minutes of the brief. *Risk: medium.*
 
 For information: fewer buildings would not make this much smaller, since most of this is needed for the first one already.
 
 ## Not known
 
-- Why the card reported a fault, and whether it comes back.
-- Whether the two can be joined without the game's call and its loading picture.
-- Whether storage and decorating work while apart, and what happens when both change the island.
+- Whether the two can be joined without the game's call and its loading picture, and how long that would take.
+- One character needed in both places; holidays; a shop closing; 5:00 in a talk.
 - How it sounds.
-- Speed on other cards and in furnished homes. The swap uses a Linux call; other systems need another way.
+- Speed at 120 fps in large buildings and packed homes, and on other cards. The swap uses a Linux call; other systems need another way.

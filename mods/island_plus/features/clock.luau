@@ -66,23 +66,21 @@ local function run(speed, moment)
     end
 end
 
-local DECORATING = { "FtrEditLayout" }
+local isDecorating = false -- the guide of the decorating mode at home is on the screen
 
 -- Whether the player waits for the game or the game for the player
 local function waits()
     local player = acnh.player()
-    if not player or next(holders) then
+    if not player then
+        isDecorating = false
+    end
+    if not player or isDecorating or next(holders) then
         return true
     end
     local at = mem.temp(1)
     mem.write("u8", at, player.index)
     if types.PlayerControlLockMgr.isPlayerLocked(at, 0) then
         return true
-    end
-    for _, class in DECORATING do
-        if #acnh.actors(class) > 0 then
-            return true
-        end
     end
     return false
 end
@@ -104,6 +102,13 @@ function clock.setup(ctx)
     if data.moment and ctx.settings.clock_day then
         run(0, data.moment)
     end
+
+    types.InteriorGuideSeq.enterAppear:after(function()
+        isDecorating = true
+    end)
+    types.InteriorGuideSeq.enterDisappear:after(function()
+        isDecorating = false
+    end)
 
     -- The game asks for the time zone once, as it starts: an island that went from December to June would be an hour behind
     types.GameClock.update:replace(function(original, self)

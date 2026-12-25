@@ -235,8 +235,10 @@ end
 
 function calendar.setup(ctx)
     local data = ctx.data("calendar") -- day: the island's, as its midnight
+    local started = false
     local function isOn()
-        return ctx.settings.calendar_year and clock.moment() ~= nil and ctx.active()
+        -- Not before the first frame: the clock's first update is before the flags that active() reads, and crashed
+        return started and ctx.settings.calendar_year and clock.moment() ~= nil and ctx.active()
     end
 
     local checked -- the hour looked at last
@@ -321,6 +323,7 @@ function calendar.setup(ctx)
 
     local birthdays = false
     game.onFrame(function()
+        started = true
         local on = isOn() and ctx.settings.calendar_birthdays and acnh.player() ~= nil
         if birthdays ~= on and setBirthdays(on) then
             birthdays = on

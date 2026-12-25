@@ -175,4 +175,191 @@ do
     assert(s.count == 30)
 end
 
+-- The map and the pieces on it, to say whether undo and redo gave back exactly the same one
+local function snapshot(pieces)
+    local map, snap = tiles.read(catalog, pieces), {}
+    for i, cell in map do
+        snap[i] = { cell, pieces.unit[i], pieces.road[i], pieces.level[i] }
+    end
+    return snap
+end
+local function isSame(before, pieces)
+    local now = snapshot(pieces)
+    for i, was in before do
+        local cell = now[i]
+        assert(cell and cell[1] == was[1] and cell[2] == was[2] and cell[3] == was[3] and cell[4] == was[4], "cell " .. i .. " is not as it was")
+    end
+end
+
+-- Lower: one level down where the ground allows, and the ground around it as it was
+do
+    local pieces, ground = island()
+    local s = select.new(W, H)
+    s:rect(10, 8, 20, 18, true)
+    run(pieces, ground, edit.level, s, tiles.read(catalog, pieces), 2) -- a plateau, with a step at its edge
+    local was = table.clone(pieces.level)
+    local _, _, after = run(pieces, ground, edit.raise, s, tiles.read(catalog, pieces), -1)
+    for i in s.cells do
+        assert(after[i] % 8 == was[i] - 1 and pieces.level[i] == was[i] - 1, "not one level down")
+    end
+    assert(pieces.level[13 * W + 10] == 0 and pieces.level[19 * W + 16] == 0) -- the ground around it is as it was
+end
+
+-- Lower at the edge of the map: the coast keeps its ground, and so does the ground beside it
+do
+    local pieces, ground = island()
+    local s = select.new(W, H)
+    s:rect(0, 6, 5, 12, true)
+    run(pieces, ground, edit.level, s, tiles.read(catalog, pieces), 1) -- one level, and no more where the coast is near
+    local _, left, after = run(pieces, ground, edit.raise, s, tiles.read(catalog, pieces), -1)
+    for z = 6, 12 do
+        local row = z * W
+        assert(after[row + 1] == 0 and after[row + 2] == 0, "the coast moved")
+        assert(left[row + 1] == "fixed" and left[row + 2] == "fixed")
+        assert(after[row + 3] == 0 and left[row + 3] == nil, "the ground beside the coast was asked for")
+        assert(after[row + 4] == 0 and after[row + 5] == 0 and after[row + 6] == 0, "not one level down")
+    end
+end
+
+-- Lower, undone and redone: the same map again
+do
+    local pieces, ground = island()
+    local s = select.new(W, H)
+    s:rect(10, 8, 20, 18, true)
+    run(pieces, ground, edit.level, s, tiles.read(catalog, pieces), 2)
+    s:clear()
+    s:rect(12, 10, 16, 14, true)
+    local before = snapshot(pieces)
+    local changes = run(pieces, ground, edit.raise, s, tiles.read(catalog, pieces), -1)
+    local lowered = snapshot(pieces)
+    local steps = history.new()
+    steps:push({ label = "Lower", undo = function() put(pieces, changes, "before") end, redo = function() put(pieces, changes, "after") end })
+    assert(steps:undo())
+    isSame(before, pieces)
+    assert(steps:redo() and not steps:redo())
+    isSame(lowered, pieces)
+end
+
+-- As high as the cursor: all of what is selected at the level under the cursor, and the steps around it as they were
+do
+    local pieces, ground = island()
+    local s = select.new(W, H)
+    s:rect(10, 8, 20, 18, true)
+    run(pieces, ground, edit.level, s, tiles.read(catalog, pieces), 3) -- a hill with steps: one, two, then three
+    s:clear()
+    s:rect(12, 10, 16, 14, true)
+    local _, _, after = run(pieces, ground, edit.level, s, tiles.read(catalog, pieces), 2)
+    for i in s.cells do
+        assert(after[i] % 8 == 2 and pieces.level[i] == 2, "not as high as the cursor")
+    end
+    assert(pieces.level[8 * W + 15] == 1 and pieces.level[9 * W + 15] == 2 and pieces.level[12 * W + 19] == 3)
+end
+
+-- As high as the cursor at the edge of the map: the coast and the ground beside it keep theirs
+do
+    local pieces, ground = island()
+    local map, s = tiles.read(catalog, pieces), select.new(W, H)
+    s:rect(0, 6, 5, 12, true)
+    run(pieces, ground, edit.level, s, map, 2) -- one and two, for the ground beside the coast holds the rest at none
+    local _, left, after = run(pieces, ground, edit.level, s, tiles.read(catalog, pieces), 1)
+    for z = 6, 12 do
+        local row = z * W
+        assert(after[row + 1] == 0 and after[row + 2] == 0 and after[row + 3] == 0, "the coast moved")
+        assert(left[row + 1] == "fixed" and left[row + 2] == "fixed" and left[row + 3] == "beside")
+        assert(after[row + 4] == 1 and after[row + 5] == 1 and after[row + 6] == 1, "not as high as the cursor")
+    end
+end
+
+-- As high as the cursor, undone and redone: the same map again
+do
+    local pieces, ground = island()
+    local s = select.new(W, H)
+    s:rect(10, 8, 20, 18, true)
+    run(pieces, ground, edit.level, s, tiles.read(catalog, pieces), 3)
+    s:clear()
+    s:rect(12, 10, 16, 14, true)
+    local before = snapshot(pieces)
+    local changes = run(pieces, ground, edit.level, s, tiles.read(catalog, pieces), 2)
+    local levelled = snapshot(pieces)
+    local steps = history.new()
+    steps:push({ label = "Level 2", undo = function() put(pieces, changes, "before") end, redo = function() put(pieces, changes, "after") end })
+    assert(steps:undo())
+    isSame(before, pieces)
+    assert(steps:redo() and not steps:redo())
+    isSame(levelled, pieces)
+end
+
+-- Clear to flat land: no water, no path, and as high as the lowest cell that was selected
+do
+    local pieces, ground = island()
+    local s = select.new(W, H)
+    s:rect(10, 8, 20, 18, true)
+    run(pieces, ground, edit.level, s, tiles.read(catalog, pieces), 2) -- a hill with a step at its edge: one, then two
+    s:clear()
+    s:rect(13, 11, 16, 13, true)
+    local _, _, pond = run(pieces, ground, edit.water, s, tiles.read(catalog, pieces), true)
+    assert(tiles.isWater(pond[12 * W + 15]) and tiles.level(pond[12 * W + 15]) == 2)
+    s:clear()
+    s:rect(12, 15, 18, 15, true)
+    local _, _, pathed = run(pieces, ground, edit.path, s, tiles.read(catalog, pieces), 2)
+    assert(tiles.road(pathed[15 * W + 15]) == 2)
+    s:clear()
+    s:rect(10, 8, 20, 18, true)
+    local _, _, after = run(pieces, ground, edit.clear, s, tiles.read(catalog, pieces))
+    for i in s.cells do
+        assert(tiles.level(after[i]) == 1 and not tiles.isWater(after[i]) and tiles.road(after[i]) == 0, "not flat land")
+        assert(pieces.level[i] == 1, "not as high as the lowest cell that was selected")
+    end
+    assert(pieces.level[7 * W + 15] == 0) -- the ground around it is as it was
+end
+
+-- Clear to flat land at the edge of the map: the coast keeps its ground, and the water and the path go
+do
+    local pieces, ground = island()
+    local s = select.new(W, H)
+    s:rect(0, 6, 5, 12, true)
+    run(pieces, ground, edit.level, s, tiles.read(catalog, pieces), 1) -- one level where the ground allows, and none by the coast
+    s:clear()
+    s:rect(4, 7, 4, 11, true)
+    local _, _, pond = run(pieces, ground, edit.water, s, tiles.read(catalog, pieces), true)
+    assert(tiles.isWater(pond[8 * W + 5]))
+    s:clear()
+    s:rect(3, 7, 3, 11, true)
+    local _, _, pathed = run(pieces, ground, edit.path, s, tiles.read(catalog, pieces), 2)
+    assert(tiles.road(pathed[8 * W + 4]) == 2)
+    s:clear()
+    s:rect(0, 6, 5, 12, true)
+    local _, left, after = run(pieces, ground, edit.clear, s, tiles.read(catalog, pieces))
+    for z = 6, 12 do
+        local row = z * W
+        assert(after[row + 1] == 0 and after[row + 2] == 0 and after[row + 3] == 0, "the coast moved")
+        assert(left[row + 1] == "fixed" and left[row + 2] == "fixed")
+        assert(after[row + 4] == 0 and after[row + 5] == 0 and after[row + 6] == 0, "not flat land")
+        assert(not tiles.isWater(after[row + 5]) and tiles.road(after[row + 4]) == 0, "the water or the path stayed")
+    end
+end
+
+-- Clear to flat land, undone and redone: the same map again
+do
+    local pieces, ground = island()
+    local s = select.new(W, H)
+    s:rect(10, 8, 20, 18, true)
+    run(pieces, ground, edit.level, s, tiles.read(catalog, pieces), 2)
+    s:clear()
+    s:rect(12, 10, 16, 14, true)
+    run(pieces, ground, edit.water, s, tiles.read(catalog, pieces), true)
+    s:clear()
+    s:rect(10, 8, 20, 18, true) -- the pond and the ground around it, so the lowest cell is the one at the edge
+    local before = snapshot(pieces)
+    local changes, _, after = run(pieces, ground, edit.clear, s, tiles.read(catalog, pieces))
+    assert(not tiles.isWater(after[11 * W + 14]) and tiles.level(after[11 * W + 14]) == 1, "the water stayed")
+    local cleared = snapshot(pieces)
+    local steps = history.new()
+    steps:push({ label = "Clear", undo = function() put(pieces, changes, "before") end, redo = function() put(pieces, changes, "after") end })
+    assert(steps:undo())
+    isSame(before, pieces)
+    assert(steps:redo() and not steps:redo())
+    isSame(cleared, pieces)
+end
+
 print("terrain: all good")

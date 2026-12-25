@@ -30,7 +30,9 @@ local CATEGORIES = {
     { "Furniture", "Ftr DoorDeco Counter Pillar FtrWall Dishes Drink" },
     { "Wall, floor, rug", "RoomWall RoomFloor Rug" },
     { "Tops", "Tops OnePiece MarineSuit" },
-    { "Legs and feet", "Bottoms Socks Shoes" },
+    { "Pants and skirts", "Bottoms" },
+    { "Socks", "Socks" },
+    { "Shoes", "Shoes" },
     { "Headwear", "Cap Helmet" },
     { "Accessories", "Accessory Bag" },
     { "Tools", "" }, -- and every kind whose items are named "Tool..."
@@ -40,7 +42,7 @@ local CATEGORIES = {
     { "Art and music", "Picture PictureFake Sculpture SculptureFake Gyroid Poster Bromide Music MusicMiss" },
     { "Other", "" },
 }
-local TOOLS, OTHER = 8, #CATEGORIES
+local TOOLS, OTHER = 10, #CATEGORIES
 
 local categoryOf = {}
 for i, category in CATEGORIES do

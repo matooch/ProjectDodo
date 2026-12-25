@@ -216,3 +216,12 @@ is what the file says of itself.
 | `at_home.luau`, `at_home_rules.luau` | Characters of the game in those homes: makes them, has them walk and say our lines; the second is where they stand and what they say, without the game |
 | `twins_home.luau` | Timmy and Tommy are in theirs while Nook's Cranny is closed (O12) |
 | `isabelle_home.luau` | Isabelle is in theirs from 21:00 to 6:00, in pajamas, and can be called to the office (O13) |
+
+## Asked for on 2026-12-25, not begun
+
+- **The second player plays their own game.** In party play they get their own pockets (now what they pick up goes to the recycle box in
+  Resident Services), their own conversations, shops and progress, as if each played their own game, at the same time on the same island.
+  Part of two places at once, so on `ip/two-places`. To be found out first: what ties pockets, talks and menus to the leader.
+- **A production economy** (to consider; a design comes first). The island is laid out for farming and crafting to sell: crops become goods,
+  goods become other goods, on a scale like Stardew Valley's. Seeds are bought in the store and grow only in their season. Villagers can
+  perhaps be taken on for tasks: watering, picking.

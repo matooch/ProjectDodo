@@ -1,7 +1,10 @@
 -- Put all away (brief S16): in storage (at home, the shed, wherever its page opens), one button moves everything in the
--- pockets into it, tools staying. Inside your own home storage opens from anywhere, so this does too.
+-- pockets into it, tools staying. Inside your own home storage opens from anywhere, so this does too. The shed asks what
+-- to do before a page opens: there it is one more answer.
 local acnh = require("@acnh")
 local ui = require("@acnh/ui")
+local screen = require("@acnh/screen")
+local choices = require("./choices")
 local personal = require("./personal")
 
 local types = acnh.types
@@ -69,9 +72,22 @@ return {
         { "storage_keeptools", true, name = "Keep tools", info = "Tools stay in the pockets." },
     },
     setup = function(ctx)
+        choices.add("FTR_Storeroom", "011_a", function()
+            if not ctx.settings.storage_putall or not ctx.active() then
+                return nil
+            end
+            return if ctx.settings.storage_keeptools then "Put all away except tools." else "Put all away."
+        end, function()
+            local moved, stayed = putAway(acnh.player().index, ctx.settings.storage_keeptools)
+            local text = if moved > 0 then `Put {moved} away.` else "Nothing to put away."
+            screen.toast(if stayed > 0 then `{text} {stayed} stayed.` else text, 4)
+        end)
+
         ui.pages.StoragePage.onBuilt(function(page)
             local function on(storage)
-                return ctx.settings.storage_putall and ctx.active() and types.House.isPlayersOwn(storage.player)
+                -- Outdoors it is the shed's: no house there to be the player's own
+                return ctx.settings.storage_putall and ctx.active()
+                    and (acnh.stage() == "MainField" or types.House.isPlayersOwn(storage.player))
             end
             -- a toast is not seen over this page: what happened is said on the button for a few seconds
             local said, till = "", 0

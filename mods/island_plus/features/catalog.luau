@@ -178,10 +178,10 @@ app = screen.new({
             return `{title}: {#shown}`
         end, { x = -90, y = 470, size = 44, color = INK, room = 64, width = 900 })
 
-        local tabs = root:column({ x = -780, y = -10, width = 300, gap = 8 })
+        local tabs = root:column({ x = -780, y = -10, width = 300, gap = 6 })
         for i, name in index.categories do
             tabs:button({
-                text = name, height = 58, size = 28,
+                text = name, height = 52, size = 27,
                 onPress = function()
                     category = i
                     if index.done then

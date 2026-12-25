@@ -81,8 +81,10 @@ until the player leaves. Nothing is in the save.
 - **The call** is a stage change to the same room, with the call let through this time. It ends when the player is outdoors.
 - **Pajamas.** An outfit is a row of `NpcSpClothSetParam`: 0 and 1 are Isabelle's for the office. Each character of the game has
   models for a few shapes of tops only, and a top of another shape is not worn at all: so the players' pajamas are out, and the
-  loungewear (`TopsTexTopTshirtsHRoomwear`, `BottomsTexPantsHalfRoomwear`) is in, with a nightcap and slippers. The row is set
-  each time Isabelle is made, to these or back: the morning announcement (stage `GrowUpTalk`) and the events read it as well.
+  loungewear (`TopsTexTopTshirtsHRoomwear`, `BottomsTexPantsHalfRoomwear`) is in, with bordered sandals in a color that goes
+  with it, and no cap. The user's other choice of bottoms, lace shorts (`BottomsTexPantsHotLace`), is of a shape Isabelle has no
+  model for. The row is set each time Isabelle is made, to these or back: the morning announcement (stage `GrowUpTalk`) and the
+  events read it as well.
 - **Asking.** `screen.confirm` has to hold the player, which the game refuses for one who sits (`chairSitdownWait`). So the question
   comes at the telephone, by where the player stands; the stool only says so.
 - **Tom Nook needs Isabelle** for the introduction (`OfficeSzaIntroduction`, every player) and for the talk before the first evaluation

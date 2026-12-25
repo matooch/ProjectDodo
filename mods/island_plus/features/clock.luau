@@ -2,7 +2,8 @@
 -- still while the game is closed, in menus, conversations and while decorating, and shops never close.
 --
 -- For other features, require("./clock"): moment() and goTo(moment), dates in seconds as os.time's, nil and nothing while
--- the clock is the player's own; pause(name, on) holds it for as long as name has not let go.
+-- the clock is the player's own; pause(name, on) holds it for as long as name has not let go; mayClose(entry, f): the shop
+-- of that entry of the hours keeps the game's own while f() says so.
 local acnh = require("@acnh")
 local types = acnh.define({
     -- A facility is closed when the hour is not in [opens, closes), unless always is set (the reader is 0xfafca8)
@@ -18,12 +19,13 @@ local types = acnh.define({
 local hoursTable = types.FacilityHoursTable(game.base + 0x407fb5a)
 local KEEP_HOURS = { 0, 5 } -- Nook's Cranny and the Able Sisters; the others never close
 local shopsWere = game.keep("shopsWere", {})
+local mayClose = {}
 
 local function setShopsOpen(on)
     for _, i in KEEP_HOURS do
         local entry = hoursTable.of[i]
         shopsWere[i] = shopsWere[i] or entry.always
-        local wanted = if on then 1 else shopsWere[i]
+        local wanted = if on and not (mayClose[i] and mayClose[i]()) then 1 else shopsWere[i]
         if entry.always ~= wanted then
             local copy = types.FacilityHours.temp()
             copy.always, copy.opens, copy.closes = wanted, entry.opens, entry.closes
@@ -57,6 +59,10 @@ end
 
 function clock.pause(name, on)
     holders[name] = on or nil
+end
+
+function clock.mayClose(entry, f)
+    mayClose[entry] = f
 end
 
 local function run(speed, moment)
@@ -123,11 +129,7 @@ function clock.setup(ctx)
     end)
 
     game.onFrame(function()
-        local shops = ctx.settings.clock_shops and ctx.active()
-        if shops ~= clock.shopsOpen then
-            clock.shopsOpen = shops
-            setShopsOpen(shops)
-        end
+        setShopsOpen(ctx.settings.clock_shops and ctx.active())
 
         if not ctx.settings.clock_day then
             if running then

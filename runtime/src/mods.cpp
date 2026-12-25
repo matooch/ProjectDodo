@@ -139,7 +139,7 @@ void on_hook(CPU& c, uint64_t address, Fn original, int slot) { run_mods(c, slot
 
 void on_callback(CPU& c) { run_mods(c, std::atoi(hle_current_name() + sizeof kCallbackName - 1), 0, nullptr); }
 
-int host_hook(void*, uint64_t address, int slot) { return set_detour(address, on_hook, slot); }
+int host_hook(void*, uint64_t address, int slot) { return set_detour(address, on_hook, slot, true); }
 
 uint64_t host_callback(void*, int slot) {
     return hle_address_or((kCallbackName + std::to_string(slot)).c_str(), on_callback);

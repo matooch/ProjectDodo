@@ -13,10 +13,15 @@
 --   actions()                     { { text, f, enabled }... } of the menu
 --   history                       terrain_history's; onMove() after an undo or redo
 --   canClose()                    false while it must not
+--   live = { first, cell, level(i) }   there is also the island itself, seen from above, and it comes first: where the grid begins
+--                                 and how large a cell is on the island, and how high the ground is
 --   plain                         only A, ZL and B: nothing to undo, turn or brush (choosing a place)
+local acnh = require("@acnh")
 local screen = require("@acnh/screen")
 local select = require("./terrain_select")
 local mesh = require("./terrain_mesh")
+local live = require("./terrain_live")
+local phone = require("@acnh/phone")
 
 local map = {}
 map.__index = map
@@ -29,7 +34,29 @@ local MODES = { "Box", "Brush", "Same" }
 local BRUSHES = { 1, 2, 3, 5, 9 }
 local FIRST_WAIT, NEXT_WAIT = 0.25, 0.045 -- seconds until a held direction moves again
 
+local LIVE_SIZES = { 1, 1.35 } -- how much the camera sees, in the views of the island itself
+local LIVE_ACROSS, LIVE_DOWN = { 21, 29 }, { 17, 24 } -- cells of it that are marked, about what is seen
+
+-- In the views of the island itself, which come after those of the map: which one of them, or nil
+local function liveView(self)
+    return self.options.live and self.zoom > #self.options.zooms and self.zoom - #self.options.zooms or nil
+end
+
+local function look(self)
+    local at, size = self.options.live, LIVE_SIZES[liveView(self)]
+    -- the cursor is in the middle of what the side panel leaves
+    live.look((self.x + at.first + 0.5) * at.cell + live.units(-PANE_X, size), (self.z + at.first + 0.5) * at.cell, size)
+end
+
 local function clampView(self)
+    local view = liveView(self)
+    if view then
+        local area = self.options.area
+        self.across, self.down = LIVE_ACROSS[view], LIVE_DOWN[view]
+        self.viewX = math.clamp(self.x - self.across // 2, area.x, area.x + area.across - self.across)
+        self.viewZ = math.clamp(self.z - self.down // 2, area.z, area.z + area.down - self.down)
+        return look(self)
+    end
     local area, cell = self.options.area, self.options.zooms[self.zoom]
     self.across, self.down = math.min(PANE_WIDTH // cell, area.across), math.min(PANE_HEIGHT // cell, area.down)
     local margin = 3
@@ -95,6 +122,64 @@ end
 local MARK_COLORS = {
     selected = { 250, 60, 170 }, box = { 255, 150, 210 }, put = { 120, 220, 255 }, blocked = { 235, 80, 70 }, brush = WHITE,
 }
+
+-- Where a rectangle of cells of one height is on the screen: { x, y, width, height }
+local function onScreen(self, x, z, across, down)
+    local at = self.options.live
+    local y = at.level(self.selection:index(x, z)) * live.HEIGHT
+    local west, east = (x + at.first) * at.cell, (x + across + at.first) * at.cell
+    local north, south = (z + at.first) * at.cell, (z + down + at.first) * at.cell
+    local left, _ = live.point(west, y, (north + south) / 2)
+    local right, _ = live.point(east, y, (north + south) / 2)
+    local _, top = live.point(west, y, north)
+    local _, bottom = live.point(west, y, south)
+    return (left + right) / 2, (top + bottom) / 2, right - left, top - bottom
+end
+
+-- The marks on the island itself, a row at a time as each is another size on the screen
+local function paintLive(self)
+    if self.stale.ground or self.stale.marks then
+        self.liveMarks = {}
+        local of, level = marks(self), self.options.live.level
+        for z = self.viewZ, self.viewZ + self.down - 1 do
+            local run
+            for x = self.viewX, self.viewX + self.across - 1 do
+                local i = z * self.options.width + x + 1
+                local height = of[i] and level(i)
+                if of[i] and run and run[5] == of[i] and run.level == height then
+                    run[3] += 1
+                elseif of[i] then
+                    run = { x, z, 1, 1, of[i], level = height }
+                    table.insert(self.liveMarks, run)
+                else
+                    run = nil
+                end
+            end
+        end
+        self.stale = {}
+    end
+    for n, node in self.onIsland do
+        local one = self.liveMarks[n]
+        if one then
+            local x, y, width, height = onScreen(self, one[1], one[2], one[3], one[4])
+            node:set({ x = x, y = y, width = width, height = height, color = MARK_COLORS[one[5]], visible = true })
+        elseif n <= (self.onIsland.last or #self.onIsland) then
+            node:set({ visible = false })
+        else
+            break
+        end
+    end
+    self.onIsland.last = math.min(#self.liveMarks, #self.onIsland)
+    local x, y, width, height = onScreen(self, self.x, self.z, 1, 1)
+    for side, node in self.cursor do
+        local flat = side <= 2
+        node:set({
+            x = if flat then x elseif side == 3 then x - width / 2 else x + width / 2,
+            y = if not flat then y elseif side == 1 then y + height / 2 else y - height / 2,
+            width = if flat then width + 8 else 8, height = if flat then 8 else height + 8,
+        })
+    end
+end
 
 local function paint(self)
     local options = self.options
@@ -216,6 +301,10 @@ local function menu(title, entries)
             end
         end,
         onClose = function()
+            local menus = acnh.types.MenuSequences.instance()
+            if menus then
+                menus.cursor.hides = true -- the hand stays otherwise: nothing below takes it
+            end
             if chosen then
                 chosen.f()
             end
@@ -337,17 +426,32 @@ local function update(self, passed)
     if self.options.onUpdate then
         self.options.onUpdate(self, passed)
     end
-    if next(self.stale) and self.base then
+    if self.base and liveView(self) then
+        paintLive(self)
+    elseif next(self.stale) and self.base then
         paint(self)
     end
 end
 
 local PLAIN_HELP = "A  put it here\nZL  closer\nB  back"
-local HELP = "A  select / put down\nHold ZR + A  take away\nY  box, brush, same\nX  what to do with it\nL / R  undo, redo\nZL  closer\n-  history\nB  back"
+local HELP = "A  select / put down\nHold ZR + A  take away\nY  box, brush, same\nX  what to do with it\nL / R  undo, redo\nZL  island or map, near or far\n-  history\nB  back"
 
 local function build(self, root)
-    root:rect({ width = 1920, height = 1080, color = { 74, 120, 140 } })
-    local pane = root:group({ x = PANE_X, y = PANE_Y, width = PANE_WIDTH, height = PANE_HEIGHT })
+    local function isMap()
+        return liveView(self) == nil
+    end
+    root:rect({ width = 1920, height = 1080, color = { 74, 120, 140 }, visible = isMap })
+    if self.options.live then
+        local island = root:group({ width = 1920, height = 1080, visible = function() return not isMap() end })
+        self.onIsland, self.cursor = {}, {}
+        for n = 1, MARKS do
+            self.onIsland[n] = island:rect({ width = 10, height = 10, visible = false, alpha = 0.5 })
+        end
+        for side = 1, 4 do
+            self.cursor[side] = island:rect({ width = 10, height = 10, color = { 230, 60, 60 } })
+        end
+    end
+    local pane = root:group({ x = PANE_X, y = PANE_Y, width = PANE_WIDTH, height = PANE_HEIGHT, visible = isMap })
     pane:rect({ width = PANE_WIDTH + 12, height = PANE_HEIGHT + 12, color = INK })
     local function pool(count, alpha)
         local all = {}
@@ -361,13 +465,13 @@ local function build(self, root)
     self.marks = pool(MARKS, 0.55)
     local function at(axis)
         return function()
-            local cell = self.options.zooms[self.zoom]
+            local cell = self.options.zooms[self.zoom] or 0 -- the map is away in the island's own views
             return if axis == "x" then (self.x - self.viewX + 0.5 - self.across / 2) * cell
                 else (self.down / 2 - (self.z - self.viewZ) - 0.5) * cell
         end
     end
     local function size()
-        return self.options.zooms[self.zoom] + 6
+        return (self.options.zooms[self.zoom] or 0) + 6
     end
     pane:rect({ x = at("x"), y = at("y"), width = size, height = size, color = { 230, 60, 60 } })
     pane:rect({ x = at("x"), y = at("y"), width = function() return size() - 8 end, height = function() return size() - 8 end })
@@ -412,7 +516,9 @@ function map.open(options)
         x = options.x or options.area.x + options.area.across // 2, z = options.z or options.area.z + options.area.down // 2,
         viewX = options.area.x, viewZ = options.area.z,
     }, map)
-    clampView(self)
+    if options.live then
+        self.zoom = #options.zooms + 1
+    end
     local function turn(by)
         return function()
             if self.placing then
@@ -435,7 +541,10 @@ function map.open(options)
         l = { "Undo", turn(-1) },
         r = { "Redo", turn(1) },
         zl = { false, function()
-            self.zoom = self.zoom % #options.zooms + 1
+            self.zoom = self.zoom % (#options.zooms + if options.live then #LIVE_SIZES else 0) + 1
+            if options.live and not liveView(self) then
+                live.leave()
+            end
             clampView(self)
             self:redraw()
         end },
@@ -450,12 +559,22 @@ function map.open(options)
         onBack = function() back(self) end,
         onUpdate = function(passed) update(self, passed) end,
         onClose = function()
+            live.leave()
             if options.onClose then
                 options.onClose()
             end
         end,
     })
-    self.screen:open(options.over)
+    if options.live then -- the phone would be in the picture
+        phone.close()
+        live.whenFree(function()
+            clampView(self)
+            self.screen:open()
+        end)
+    else
+        clampView(self)
+        self.screen:open(options.over)
+    end
     return self
 end
 

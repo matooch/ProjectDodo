@@ -55,10 +55,10 @@ the controller in your hands. **F1 > Controls** can change it.
 | Crafting | Craft many of one item at once. | At a workbench: press **minus** at the recipe list, then leave the list. In a crafting screen, **X** makes all and **Y** shows only what the materials are for, or all of them again. | Kitchen recipes are not in the list. Up to 99 at once. |
 | Able Sisters | Buy many clothes at once with a basket. | In the fitting room: **minus** adds to the basket, and **X** asks for the basket, which opens once you are out of the room. In the basket, **X** buys all and **A** takes a thing out. | Up to 40 items of 10 kinds. The basket is not saved. |
 | Storage | One button puts everything in your pockets away into the storage, so you can go and drop things off. The storage shed asks what to do before its page opens, and one more answer is **Put all away except tools.** | In the storage of your own home, wherever you open it from: press **minus**; at the shed, before its page opens. The button says how many went away and how many stayed. | Tools stay in the pockets. What you hold or wear, and what may not be stored, stays too. |
-| Island decorating | Move many placed things at once, and copy furniture, free or at its catalog price. | The **Decorating** app in your phone. | Only outside, on your island. |
+| Island decorating | Move many placed things at once, and copy furniture, free or at its catalog price. You see the island itself from above, and each change as you make it. | The **Decorating** app in your phone. Keys as in the terrain editor. | Only outside, on your island. |
 | Fish of a kind in a year | Five of each fish a year; then others bite in their place until the new year. For the whole island, all residents together. | Nowhere; it just works. | Creatures you dive for are not counted. What the rod brings up besides fish, such as a stone, counts too. |
 | The decorating cursor | The stick moves the cursor of the decorating mode at home at a speed you choose. The game took a step per frame, made for 30 a second, so at 120 fps it went four times too fast. | Nowhere; it just works. | Only while decorating a room at home. |
-| Terrain editor | Change much of the island's land at once. | The **Terrain** app in your phone. | Only outside, on your island. |
+| Terrain editor | Change much of the island's land at once. You see the island itself from above, and each change as you make it. | The **Terrain** app in your phone. **ZL**: near, further away, or a map of all of it. **L** and **R** undo and redo. | Only outside, on your island. |
 
 ## Settings
 
@@ -116,6 +116,7 @@ Press **F1**, open the **Mods** page, and pick **Island Plus**.
 | Copies cost their price | A copy costs what the Catalog app asks for it. Undoing gives the bells back. | Off |
 | Steps to undo (decorating) | How many decorating steps you can undo. | 50 |
 | Fish of a kind in a year | Then others bite, until the new year. 0: no limit. | 5 |
+| No jokes on a catch | A caught fish is only named. | On |
 | Cursor speed | How fast the stick moves the cursor while decorating a room, in percent. 100 is the console's. | 100 |
 | Terrain editor | An app in the phone: change much of the island at once. | On |
 | Highest level | Of cliffs made in the editor. | 3 |

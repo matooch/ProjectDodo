@@ -202,6 +202,7 @@ is what the file says of itself.
 | `terrain_game.luau` | The island's terrain in the running game: what is there, what may be changed, and changing it while it shows, with the game's own function |
 | `terrain_history.luau` | Undo and redo, one step per batch, for the terrain and the decorating editor. Pure |
 | `terrain_map.luau` | A map from above to edit on, for the terrain and the decorating editor: cells with a cursor, a selection and what is about to be put down |
+| `terrain_live.luau` | The island itself as their picture: the camera from above, and where on the screen a cell is |
 | `terrain_mesh.luau` | Few rectangles for many cells of the same colour, to draw a map with. Pure |
 | `terrain_select.luau` | Which cells of a map are selected. Pure |
 | `terrain_shapes.luau` | Which piece of river, cliff or path a cell needs, from its neighbours. Nothing here asks the game |

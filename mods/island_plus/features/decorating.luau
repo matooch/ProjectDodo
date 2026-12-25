@@ -326,6 +326,7 @@ return {
             open = mapView.open({
                 title = "Decorating", over = over, width = WIDTH, height = ground.HEIGHT,
                 area = AREA, zooms = { 10, 28 }, colors = COLORS, history = steps,
+                live = { first = ground.FIRST, cell = ground.CELL, level = function(i) return world.level[i] end },
                 x = at and math.clamp(at.x // 10 - ground.FIRST, AREA.x, AREA.x + AREA.across - 1),
                 z = at and math.clamp(at.z // 10 - ground.FIRST, AREA.z, AREA.z + AREA.down - 1),
                 colorOf = function(i)

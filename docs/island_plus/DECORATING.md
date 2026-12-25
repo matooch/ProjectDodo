@@ -17,7 +17,19 @@ Why is a guess, from reading a part of its code: it waits for things of the UI t
 garden) only, and the camera's states for it are named after those. It also asks for terrain one cell at a time. That it could be brought to work by
 setting up all of that is possible, but was not tried further: it would still lack an overview and an undo.
 
-So both editors are our own: a drawn map (`terrain_map.luau`) in place of a camera from above. A free camera was not tried.
+So both editors are our own (`terrain_map.luau`), and show the island itself from above, or a drawn map of all of it.
+
+## The camera from above
+
+`terrain_live.luau` puts its own place and target into the game's camera while that is made the picture's (0x7a8414, twice a
+frame) and gives the game's back before the camera's next update. Where a cell is on the screen follows from the camera's angle
+(+0x2cc) and the ground's height: 15 units a level.
+
+- Further away than about 250 units everything is blurred, so the far view sees a wider angle from the same place. Wider than
+  1.35 times, the end of the ground that is loaded shows.
+- With split screen there is one picture meanwhile, as for the phone. That needs a program in which a mod's hook and the
+  runtime's own on the same function both run (`detours.cpp`); before, the runtime's took the place of the mod's.
+- The phone has to be away first: it is in the picture otherwise.
 
 ## Buttons
 
@@ -28,7 +40,7 @@ So both editors are our own: a drawn map (`terrain_map.luau`) in place of a came
 | Y | Box, brush, same |
 | X | What to do with it |
 | L, R | Undo, redo. While something is put down: turn it |
-| ZL | Closer, and back |
+| ZL | The island near, the island further away, the map, the map closer |
 | - | History: back to after any step |
 | B | Back, one thing at a time |
 

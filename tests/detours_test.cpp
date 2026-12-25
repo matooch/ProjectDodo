@@ -38,6 +38,20 @@ void around(nx::CPU& c, uint64_t address, nx::Fn original, int slot) {
     c.x[0] += 1000;
 }
 
+void twice(nx::CPU& c, uint64_t address, nx::Fn original, int) {
+    nx::call_past_detour(c, address, original);
+    nx::call_past_detour(c, address, original);
+    c.x[0] *= 2;
+}
+
+void triple(nx::CPU& c, uint64_t address, nx::Fn original, int) {
+    nx::call_past_detour(c, address, original);
+    const uint64_t one = c.x[0];
+    c.x[0] = 0;
+    t_00000020(c);
+    c.x[0] += 3 * one;
+}
+
 void instead(nx::CPU& c, uint64_t, nx::Fn, int) { c.x[0] = 7; }
 
 uint64_t run(nx::Fn fn, uint64_t times = 0) {
@@ -69,7 +83,16 @@ int main() {
     CHECK(nx::set_detour(kBase + 0x20, around, 4));
     CHECK(run(t_00000020, 2) == 3030 && g_calls == 3 && g_slot == 4);  // also the calls the original makes to itself
 
-    CHECK(nx::set_detour(kBase + 0x20, instead, 5));  // a mod loaded again
-    CHECK(run(t_00000020, 2) == 7 && run(t_00000010) == 1001);
+    CHECK(nx::set_detour(kBase + 0x20, around, 6));  // a mod loaded again
+    CHECK(run(t_00000020, 2) == 3030 && g_calls == 3 && g_slot == 6);
+
+    CHECK(nx::set_detour(kBase + 0x10, twice, 0));  // another inside of the first: (1 + 1) * 2 + 1000
+    CHECK(run(t_00000010) == 1004 && g_calls == 1);
+    CHECK(run(t_00000010) == 1004 && g_calls == 1);
+    CHECK(nx::set_detour(kBase + 0x10, triple, 0, true));  // and one around both, which calls the other function too
+    CHECK(run(t_00000010) == 3 * 1004 + 1010 && g_calls == 2);
+
+    CHECK(nx::set_detour(kBase + 0x20, instead, 5));  // the original does not run
+    CHECK(run(t_00000020, 2) == 1007 && g_calls == 1);
     std::puts("ok");
 }

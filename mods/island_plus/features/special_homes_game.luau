@@ -2,7 +2,7 @@
 -- docs/island_plus/HOMES.md says how it was found.
 --
 -- The save has eight player houses, all of them made, with nobody as owner until a resident moves in; the game gives a new
--- resident the first one without. Here the last ones get a structure on the map, a level and an outside. Nothing else is
+-- resident one that has no structure on the map. Here the last ones get a structure on the map, a level and an outside. Nothing else is
 -- needed: the game shows them, lets them be entered and saves them like any house, also without this mod.
 --
 --   list()                    those that stand: { slot, x, z }
@@ -13,7 +13,8 @@
 --   remove(slot)              the house and what is in it
 --   outside(slot)             { wall, roof, door }; change(slot, outside) puts others
 --   fits(x, z)                a structure's place: across it needs an odd and down an even one
---   guard()                   call it while the mod loads: residents who come later, and decorating inside
+--   needsRoom()               whether a new resident finds no place for the tent because of these
+--   openUp(isOn)              call it while the mod loads: decorating inside
 local acnh = require("@acnh")
 local homes = require("./homes_game")
 local construction = require("./construction")
@@ -43,7 +44,8 @@ local types = acnh.define({
             take = "0x1261f00 void(ptr structures, u32 index)",
             fill = "0x3f04450 ptr(ptr to, s32 value, u64 size)",
             construct = "0x26f3760 void(ptr house)", -- an empty one
-            claim = "0x2a4bd40 bool(u32 slot, u32 player)", -- the house becomes that resident's, when nobody has it
+            whoPlays = "0x242d29c u32()", -- as the owner of a house is noted
+            houseOf = "0x2a5e950 bool(ptr slot, u32 resident)",
         },
     },
 })
@@ -131,7 +133,7 @@ end
 
 function special.move(slot, x, z)
     local one = special.find(slot)
-    if not one or not island() then
+    if not one or not island() or not homes.parts() then
         return false
     end
     take(one)
@@ -144,7 +146,7 @@ end
 
 function special.remove(slot)
     local one = special.find(slot)
-    if not one or not island() then
+    if not one or not island() or not homes.parts() then
         return false
     end
     take(one)
@@ -171,26 +173,25 @@ function special.inside()
     return if slot and special.isFree(slot) then slot else nil
 end
 
-function special.guard(isOn)
+function special.openUp(isOn)
     -- Decorating, the storage and the rest are for who lives there
     types.House.isPlayersOwn:replace(function(original, player)
         return original(player) or isOn() and special.inside() ~= nil
     end)
-    -- A resident who moves in gets the first house without an owner: the game asks for one after the other. One of these is
-    -- passed over while a later place is empty; else it makes room, or the island would have that house twice.
-    -- Not asked whether the island is active: this is before the new resident plays
-    Home.claim:replace(function(original, slot, resident)
-        if slot < SLOTS and special.find(slot) then
-            for later = slot + 1, SLOTS - 1 do
-                if special.isFree(later) and not special.find(later) then
-                    return false
-                end
-            end
-            print(`island_plus: a resident moves in where home {slot} stood`)
-            special.remove(slot)
+end
+
+-- Whether who plays now has no house yet and no place is left for one: with these homes standing, the game would take the
+-- tent from the pockets and put it nowhere
+function special.needsRoom()
+    if not homes.parts() then
+        return false
+    end
+    for slot = 0, SLOTS - 1 do
+        if special.isFree(slot) and not special.find(slot) then
+            return false
         end
-        return original(slot, resident)
-    end)
+    end
+    return not Home.houseOf(mem.temp(4), Home.whoPlays())
 end
 
 return special

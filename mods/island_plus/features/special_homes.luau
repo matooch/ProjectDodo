@@ -76,8 +76,17 @@ local function choose(title, entries, over)
             for _, entry in entries do
                 column:button({ text = entry.text, width = 860, height = 78, size = 34, enabled = entry.enabled ~= false,
                     color = entry.color, onPress = function()
-                        chosen = entry
-                        mine:close()
+                        local function take(yes)
+                            if yes then
+                                chosen = entry
+                                mine:close()
+                            end
+                        end
+                        if entry.ask then -- while this is open: a question alone does not show over the phone
+                            screen.confirm({ text = entry.ask }, take)
+                        else
+                            take(true)
+                        end
                     end })
             end
         end,
@@ -102,6 +111,7 @@ return {
     },
     setup = function(ctx)
         local wanted, told, calm = nil, nil, 0
+        local away = false
 
         local function on()
             return ctx.settings.special_homes and ctx.active()
@@ -276,15 +286,12 @@ return {
                             end)
                         end)
                     end },
-                    { text = `{owner.name}: take the home away`, color = { 225, 110, 90 }, f = function()
-                        screen.confirm({ text = `Take {owner.whose} away? Everything in it is gone, too.` }, function(yes)
-                            if yes then
-                                later(function()
-                                    return if special.remove(owner.slot) then `{owner.whose} is gone.` else nil
-                                end)
-                            end
-                        end)
-                    end },
+                    { text = `{owner.name}: take the home away`, color = { 225, 110, 90 },
+                        ask = `Take {owner.whose} away? Everything in it is gone, too.`, f = function()
+                            later(function()
+                                return if special.remove(owner.slot) then `{owner.whose} is gone.` else nil
+                            end)
+                        end },
                 }
             end
             return {
@@ -316,10 +323,27 @@ return {
             choose("Homes for Isabelle and the twins", entries, over)
         end
 
+        -- The eighth place goes to a resident. Also with the app switched off: their tent would be lost
+        local function makeRoom()
+            for i = #OWNERS, 1, -1 do
+                local owner = OWNERS[i]
+                if special.find(owner.slot) and special.remove(owner.slot) then
+                    return `{owner.whose} made room for your tent.`
+                end
+            end
+            return nil
+        end
+
+        local asked = 0
         game.onFrame(function()
             calm = if construction.isFree() then calm + 1 else 0
+            away = away and calm > 0 -- until the island is loaded again
             if calm < CALM then
                 return
+            end
+            asked = (asked + 1) % CALM
+            if asked == 0 and not wanted and not told and ctx.active() and special.needsRoom() then
+                wanted = makeRoom
             end
             if wanted and ctx.active() then
                 local act = wanted
@@ -327,15 +351,15 @@ return {
                 told = act()
                 if told then
                     -- As if one came in: only then the new building can be walked against
-                    homes.leave(acnh.player().body.position)
+                    away = homes.leave(acnh.player().body.position)
                 end
-            elseif told then
+            elseif told and not away then
                 screen.toast(told, 4)
                 told = nil
             end
         end)
 
-        special.guard(on)
+        special.openUp(on)
 
         if ctx.settings.special_homes then
             phone.app({ name = "New homes", icon = "Layout_NpcIcon_sza", color = { 240, 190, 90 }, open = open })

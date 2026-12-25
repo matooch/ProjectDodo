@@ -81,6 +81,26 @@ assert(not ok and why == "It has nothing to stand on", "in the air")
 ok = edit.fits(place, {}, { thing(20, 20, ONE), thing(21, 21, ONE) })
 assert(not ok, "two of a group in one place")
 
+-- what a copy costs: every piece's price added, and what is missing of it
+local function priced(id, name)
+    local one = thing(0, 0, ONE)
+    one.id, one.name = id, name
+    return one
+end
+local LISTED = { [11] = 1200, [12] = 800 }
+local function priceOf(id)
+    return LISTED[id]
+end
+local bench2, lamp = priced(11, "A bench"), priced(12, "A lamp")
+local total, missing = edit.cost({ bench2, lamp }, priceOf, 1500)
+assert(total == 2000 and missing == 500, `2000 with 500 missing, not {total} with {missing}`)
+total, missing = edit.cost({ bench2, lamp }, priceOf, 2000)
+assert(total == 2000 and missing == 0, "just enough")
+total, missing = edit.cost({}, priceOf, 0)
+assert(total == 0 and missing == 0, "nothing to copy")
+total, missing = edit.cost({ bench2, priced(13, "A stool") }, priceOf, 0)
+assert(total == nil and missing == "A stool", `no price for a stool, not {missing}`)
+
 -- many at random: turned and moved groups never lose their places among themselves
 math.randomseed(7)
 for _ = 1, 300 do

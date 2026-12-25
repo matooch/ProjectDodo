@@ -187,7 +187,7 @@ arrivals, the flight scenes and visitors.
 1. **Second view.** `runtime/src/nvn/nvn_temporal.cpp` already hooks `sead::LookAtCamera::doUpdateMatrix` (main+37e4634),
    and the port sees every frame it presents. Show player 1 on even frames and player 2 on odd ones: replace the world
    camera's position and target, keep the last picture of each, and put them side by side. The game draws one view per
-   frame, so each half gets half the frame rate: needs the 60 fps mode for 30 per player.
+   frame, so each half gets half the frame rate: in the 120 fps game that is 60 a second for each player.
 2. **What each view shows.** Check objects hidden outside player 1's view, shadows, and world loading around player 2.
    Turn off temporal anti-aliasing and frame generation, which mix consecutive frames.
 3. **Free player 2.** Find what pulls the second player back when off screen, and what limits their actions as follower.
@@ -195,10 +195,10 @@ arrivals, the flight scenes and visitors.
 4. **Split and join.** One picture while the players are near, two beyond a distance, with a margin against flicker. Each
    camera needs its own follow logic. Menus and conversations: decide per page whether they fill a half or the screen.
    Start with outdoors only; one player entering a building takes both along.
-5. **60 fps each**, only if 1 to 4 work: keep the logic at 60 and run the game's draw step twice per logic step, once per
-   camera. Do not raise the logic to 120: speed is tied to frames, and the 60 fps patch is thousands of changes made for
-   60. Measure first on the target PC: draw time per view must stay under about 8 ms, on the CPU too. Shadow maps may be
-   shareable between views; the rest is drawn twice.
+5. **60 fps each**, only if 1 to 4 work. Raising the logic to 120 updates a second does work, with a SpeedFix made for 120:
+   `video.frame_rate = 120` sets `NX_DISPLAY_HZ=120` and needs the files of `mods/speedfix120`. The two cameras take turns,
+   so each player gets 60 pictures a second. Measure first on the target PC: draw time per view must stay under about 8 ms,
+   on the CPU too. Shadow maps may be shareable between views; the rest is drawn twice.
 6. **Buildings.** First version: players enter and leave together (D19). Ask the other player first, and bring them along
    from anywhere on the island. Separate places are on hold (O11).
 Fallback if step 2 or 3 fails: two copies through local play (`docs/LOCAL_PLAY.md`).

@@ -1,19 +1,21 @@
 # Island Plus: plan
 
 "Island Plus" is a working name for one mod that holds every requested change. The implementation briefs are in
-[BRIEFS.md](BRIEFS.md). Nothing here has been run against the game yet: names and addresses come from the repo's 3.0.3
-type maps, and what a function does is often inferred from its name. Each brief starts by proving its hooks.
+[BRIEFS.md](BRIEFS.md). Names and addresses come from the repo's 3.0.3 type maps, and what a function does is often
+inferred from its name. What has been tried in the running game is written in [DECORATING.md](DECORATING.md),
+[HOMES.md](HOMES.md), [PLAZA_AIRPORT.md](PLAZA_AIRPORT.md) and [SPLIT_SCREEN.md](SPLIT_SCREEN.md). Section 9 lists what
+is written.
 
 ## 1. Blockers
 
-| | Blocker | What is needed |
-|---|---|---|
-| B1 | The update in the game folder is title version 28, a 2.0.x build. The port refuses anything but 3.0.3. | Update 3.0.3 for your copy |
-| B2 | The game is still packed (two `.nsp`). The port only reads extracted files and never uses keys. | `exefs/` and `romfs/`, extracted with your emulator's Extract Data feature, 3.0.3 applied |
-| B3 | There is no Happy Home Paradise package in the folder. | Your own copy of the add-on, extracted as `aoc/`. Without it, add-on items and villager-home editing are out of scope: the mod skips the add-on's progression, not its purchase |
-| B4 | `cmake` and `cargo` are not installed on this PC. | Install both |
+All four are solved, so the features are written and tried in the running game.
 
-Until B1 and B2 are solved, code can be written but not tested.
+| | Blocker | What was needed | State |
+|---|---|---|---|
+| B1 | The update in the game folder was title version 28, a 2.0.x build. The port refuses anything but 3.0.3. | Update 3.0.3 for your copy | Solved: the game folder runs 3.0.3 |
+| B2 | The game was still packed (two `.nsp`). The port only reads extracted files and never uses keys. | `exefs/` and `romfs/`, extracted with your emulator's Extract Data feature, 3.0.3 applied | Solved: the extracted files are in the folder, and the port reads them |
+| B3 | There was no Happy Home Paradise package in the folder. | Your own copy of the add-on, extracted as `aoc/` | Solved: the add-on is in the folder |
+| B4 | `cmake` and `cargo` were not installed on this PC. | Install both | Solved: both are installed |
 
 ## 2. How it is built
 
@@ -45,7 +47,7 @@ Difficulty: **E** easy, **M** medium, **H** hard, **R** research first, may not 
 | 15 | Bridges, inclines and moves finish at once | H | Finishing is part of the overnight step (`DayChange.apply`) | O2 |
 | 16 | No bridge or incline limit | R | The save holds **47 structures in total**, houses and shops included | O3 |
 | 17 | Move everything | H | Normal buildings: yes. Plaza and airport: row 18 | O2, O9 |
-| 18 | Move city hall and airport | R | Plaza position fields exist. No airport position was found; it may be part of the coast tile | O9 |
+| 18 | Move city hall and airport | R | The plaza moves and stays after save, quit and restart. The airport's ground is the coast's, so it cannot yet ([PLAZA_AIRPORT.md](PLAZA_AIRPORT.md)) | O9 |
 | 19 | Recolour airport | E | `SaveLand.AirportThemeColor`, one byte | S11 |
 | 20 | Choose starter fruit | E/M | `SaveFg.SpecialityFruit`; existing trees must be converted too | S11 |
 | 21 | Choose campsite guest, list of all characters, no amiibo, arrives at once | M | Camp save fields and `SetAmiiboCamperNPC` known; no amiibo data needed | S12 |
@@ -56,11 +58,11 @@ Difficulty: **E** easy, **M** medium, **H** hard, **R** research first, may not 
 | 26 | Isabelle has an editable home | H | The save has 8 *player* houses. An unused one can be hers | O8 |
 | 27 | Timmy and Tommy have an editable home | H | As above, a second unused slot | O8 |
 | 28 | Multi-select and batch edit terrain, overview | H | Terrain is a 96 by 112 grid in the save. Needs its own top-down editor | O5 |
-| 29 | Island decorating like Happy Home Paradise | H | `FtrEditLayout` already has multi-select, multi-drag, fence and terrain states. Whether it runs on the main island is unproven | O6 |
+| 29 | Island decorating like Happy Home Paradise | H | The game's own editor does not run outdoors. Our own editor does it, as the terrain editor does (section 9, and [DECORATING.md](DECORATING.md)) | O6 |
 | 30 | Split screen when players are apart, same instance | R | One game camera. The port already hooks the function that makes its matrix, which allows a second view by alternating frames | O10 |
 | 31 | One button puts everything except tools into storage, at home, at the shed and similar | E | `Storage.put`, `Storage.freeSlots`, the pockets' items and each item's tool kind are all mapped | S16 |
 | 32 | Redd here every day with new art | M | His shop events (`Fox...`) and the week's visitor schedule are mapped | S17 |
-| 33 | 60 fps for each player | R | The port's logic runs at 30 or 60, not 120. Drawing two views per step of 60 gives the same result | O10 |
+| 33 | 60 fps for each player | R | The logic runs at 120 updates a second with a SpeedFix made for 120, so the two cameras take turns and each player gets 60 a second ([SPLIT_SCREEN.md](SPLIT_SCREEN.md)) | O10 |
 | 34 | One player indoors while the other is outside | R | **On hold, future nice-to-have.** The game keeps one current place, and a door replaces it. An idea is kept in O11 | O11 |
 
 ## 4. Time
@@ -156,3 +158,60 @@ S1 comes before all other mod briefs. Within a phase, briefs marked parallel in 
 - **Haiku** (H1 to H4): read extracted tables and texts, write lists. Never designs or edits the mod.
 - **Sonnet** (S0 to S17): features with known hooks and a clear test.
 - **Opus** (O1 to O10; O11 is on hold): save structure, day change, editors, rendering. Also reviews every brief that writes to the save.
+
+## 9. State
+
+One file per feature in `mods/island_plus/features`, each with its own setting. 43 of the 44 are written; each line below
+is what the file says of itself.
+
+| File | What it is |
+|---|---|
+| `bank.luau` | The bank (S8): starter bells once, and loans (D9, D10), in a phone app. The ledger is the mod's own, not the house's loan |
+| `calendar.luau` | A year of 20 days, five in each season: at 5 AM the island goes to the next of them. The four holidays stay, birthdays do, each night counts as one |
+| `camper.luau` | Choose who is at the campsite, from every villager, without amiibo. An app in the NookPhone; the tent goes up at once |
+| `catalog.luau` | A phone app that sells every item in every colour: categories, search, variants and a quantity |
+| `catalog_index.luau` | The catalog's list of what there is to buy, built from the game's tables, a few milliseconds a frame |
+| `catalog_buy.luau` | Handing items over (the pockets first, then the home's storage) and paying for what arrived. Shared with orders |
+| `clock.luau` | A day in 20 minutes, 14 of them daytime. The island's time is the mod's (`game.clock`), kept with the save, still while the game is closed, in menus, conversations and decorating; shops never close |
+| `construction.luau` | Building without waiting for tomorrow (O2), by the game's own overnight steps for that one entry, then the island loaded again the same day |
+| `crafting.luau` | Craft many at once, and several things in one go, from the workbench's list of recipes. Materials from the pockets, then the storage |
+| `decorating.luau` | The overview editor of what lies and stands on the island (O6): select many things on a map from above, then move, turn, copy or store them at once. Each batch is one step to undo |
+| `decorating_edit.luau` | The decorating editor's rules: which things a selection takes, turning a group, and whether a group fits. Pure |
+| `decorating_game.luau` | The things on the island's ground in the running game: reading them, and taking away and putting down many at once, through the game's own functions |
+| `gamedate.luau` | The game's date, whose day begins at 5 in the morning. Not a feature: `main.luau` does not load it |
+| `guests.luau` | Guests who walk about by day without a house, up to eight beside the ten residents. The game's own hotel guests, shown before its hotel is open |
+| `homes.luau` | Edit every villager's home, inside and outside, at any time (O7): an app in the NookPhone, and what was decided stands at once |
+| `homes_game.luau` | Opens the game's own remodelling of a villager's home for any villager, comes back to where the player stood, and moves in what the game would move in overnight |
+| `island_look.luau` | The island's looks, chosen in Island Setup (S11): the airport's colour and the native fruit, kept in `game.data` and written as the island loads |
+| `island_setup.luau` | The Island Setup screen: what the features have to be chosen once. Opens by itself the first time Island Plus acts, and again from the phone |
+| `land_write.luau` | Writes into the island's own save while it runs, and tells the game what changed, as the game's own code does |
+| `money.luau` | The money maths of the bank, the turnip market and Redd's offer. Nothing of the game in it, so a test runs it with a plain `luau`. Not a feature |
+| `moveout.luau` | Ask a villager to leave: the island is loaded again and they are gone, with the island's memory of them kept and the plot free. An app in the NookPhone |
+| `orders.luau` | What was ordered for the next day arrives at once: Nook Shopping's orders, the Nook Miles items sent by mail and the hotel's catalog |
+| `personal.luau` | Writes into a resident's own save while it runs, and tells the game what changed |
+| `redd.luau` | Redd every day (S17, D18): his four artworks refilled from what the museum lacks each new day. `redd_visit` is off, and the file says why |
+| `residents.luau` | Any villager moves in at once, while fewer than ten live here, or stays as a guest: a phone app |
+| `storage.luau` | Put all away (S16): one button moves everything in the pockets into storage, tools staying. Inside your own home it opens from anywhere |
+| `structures.luau` | More bridges and inclines (O3): the resident's office stops at 8 (10 with the licence) of each; here the limit is the player's |
+| `tailor.luau` | A basket in the Able Sisters' fitting room: add what is tried on, then pay for all of it at once |
+| `terrain.luau` | The overview editor of the island's terrain (O5): a map from above to select cells on and raise, lower, water, pave, clear, copy or move them at once. Undo and redo |
+| `terrain_edit.luau` | Changes to many cells at once, kept within the game's rules. Pure: it works on a copy and says what changed |
+| `terrain_game.luau` | The island's terrain in the running game: what is there, what may be changed, and changing it while it shows, with the game's own function |
+| `terrain_history.luau` | Undo and redo, one step per batch, for the terrain and the decorating editor. Pure |
+| `terrain_map.luau` | A map from above to edit on, for the terrain and the decorating editor: cells with a cursor, a selection and what is about to be put down |
+| `terrain_mesh.luau` | Few rectangles for many cells of the same colour, to draw a map with. Pure |
+| `terrain_select.luau` | Which cells of a map are selected. Pure |
+| `terrain_shapes.luau` | Which piece of river, cliff or path a cell needs, from its neighbours. Nothing here asks the game |
+| `terrain_tiles.luau` | From what a cell is to the pieces the game draws, and back. Nothing here asks the game |
+| `tickets.luau` | Nook Miles Tickets in bulk (S9): a phone app that buys as many as there are Miles and room for |
+| `tools.luau` | Unbreakable tools (S3): using a tool no longer wears it |
+| `turnips.luau` | The turnip market every day (S7, D11): new prices each day, bought in a phone app any day, and they do not spoil |
+| `unlocks.luau` | Unlocks (S2): from day 2 every resident has the recipes, the tool ring, full pockets and the permits. Only "you may" flags are set |
+| `villager_picker.luau` | One screen to choose a villager, for the campsite and for saying goodbye: every villager with icon, name, species and personality |
+| `when_free.luau` | What camper and moveout do waits until the player is free, then loads the island again where they stand |
+
+Not written:
+
+| File | What it says |
+|---|---|
+| `special_homes.luau` | "Not written yet", pointing at [BRIEFS.md](BRIEFS.md) |

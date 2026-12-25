@@ -7,14 +7,25 @@
 local acnh = require("@acnh")
 local phone = require("@acnh/phone")
 local screen = require("@acnh/screen")
+local buy = require("./catalog_buy")
 local edit = require("./decorating_edit")
 local history = require("./terrain_history")
 local tiles = require("./terrain_tiles")
 local ground = require("./terrain_game")
+local index = require("./catalog_index")
 local mapView = require("./terrain_map")
+local money = require("./money")
 local things = require("./decorating_game")
 
 local WIDTH = ground.WIDTH
+local WALLET = 99999
+local BUILD_SECONDS = 0.008 -- of each frame, while the catalog's list is made
+
+-- Gives `total` bells back: as many as the wallet holds without money bags, the rest into the savings
+local function give(me, total)
+    local inWallet = me:addBells(math.clamp(WALLET - me:bells(), 0, total))
+    me:addSavings(total - inWallet)
+end
 local AREA = { x = 2, z = 2, across = 108, down = 90 }
 local COLORS = {
     land0 = { 104, 168, 92 }, land1 = { 138, 196, 104 }, land2 = { 176, 218, 126 }, land3 = { 212, 238, 160 },
@@ -29,6 +40,7 @@ return {
         { "decorating_editor", true, name = "Island decorating", info = "An app in the phone: move many things at once" },
         { "decorating_nature", false, name = "Plants and stones too", info = "The editor also moves what grows there" },
         { "decorating_copy", true, name = "Copy furniture", info = "Copies cost nothing" },
+        { "decorating_copy_price", false, name = "Copies cost their price", info = "Copying furniture is paid like in the Catalog app" },
         { "decorating_steps", 50, name = "Steps to undo", min = 20, max = 200, step = 10 },
     },
     setup = function(ctx)
@@ -42,8 +54,28 @@ return {
                 return screen.toast("Only outside, on your island", 2)
             end
             local steps = history.new(ctx.settings.decorating_steps)
+            local me = acnh.player()
+            local payer = acnh.me()
             local all, world, cells, on, clip
             local nature = ctx.settings.decorating_nature
+            -- What each item costs, as the catalog's list has it: nothing while the list is still being made
+            local prices
+            local function priceOf(id)
+                return prices and prices[id]
+            end
+            local function listed()
+                if prices or not index.done then
+                    return
+                end
+                prices = {}
+                for _, entry in index.entries do
+                    local each = index.price(entry)
+                    for _, variant in entry.variants do
+                        prices[variant.id] = each
+                    end
+                end
+            end
+            listed()
             local function wanted(thing)
                 return thing.sort == "furniture" or thing.sort == "item" or nature and thing.sort == "nature"
             end
@@ -102,22 +134,51 @@ return {
                 return ok ~= nil
             end
 
-            -- Has `away` be gone and `add` be there, as one step
-            local function change(label, away, add)
+            -- Has `away` be gone and `add` be there, as one step. When `costs`, what is put down is paid for, the
+            -- bells come back on the undo, and the redo takes them again and is refused when there are not enough
+            local function change(label, away, add, costs)
+                local paid
+                if costs then
+                    if not index.done then
+                        return shown(label, nil, "The catalog's list is still being made")
+                    end
+                    local total, missing = edit.cost(add, priceOf, buy.money(payer))
+                    if not total then
+                        return shown(label, nil, `The catalog does not know what {missing} costs`)
+                    elseif missing > 0 then
+                        return shown(label, nil, `{money.commas(missing)} more bells are needed`)
+                    end
+                    paid = total
+                end
                 local after, why = replace(away, add)
                 if not after then
                     return shown(label, nil, why)
+                end
+                if paid then
+                    buy.pay(payer, paid) -- asked above: there are enough bells
                 end
                 local before = away
                 steps:push({
                     label = label,
                     undo = function()
                         local made, reason = replace(after, before)
+                        if made and paid then
+                            give(payer, paid)
+                        end
                         before = made or before
                         return made ~= nil, reason
                     end,
                     redo = function()
+                        if paid then
+                            local have = buy.money(payer)
+                            if have < paid then
+                                return false, `{money.commas(paid - have)} more bells are needed`
+                            end
+                        end
                         local made, reason = replace(before, after)
+                        if made and paid then
+                            buy.pay(payer, paid)
+                        end
                         after = made or after
                         return made ~= nil, reason
                     end,
@@ -177,7 +238,7 @@ return {
             end
 
             -- group: around the cursor's cell. away: what goes when it is put down
-            local function put(label, group, away)
+            local function put(label, group, away, costs)
                 local cellsOf, checked = {}, nil
                 for _, thing in group do
                     if thing.layer == 0 then
@@ -200,7 +261,7 @@ return {
                         return not checked.bad[cell[3]]
                     end,
                     put = function(x, z)
-                        local done = change(label, away, edit.moved(group, x * 2, z * 2))
+                        local done = change(label, away, edit.moved(group, x * 2, z * 2), costs)
                         checked = nil
                         if done then
                             open.selection:clear()
@@ -208,7 +269,7 @@ return {
                         return done
                     end,
                     turn = function(by)
-                        put(label, edit.turned(group, by > 0), away)
+                        put(label, edit.turned(group, by > 0), away, costs)
                         return open.placing
                     end,
                 })
@@ -237,9 +298,11 @@ return {
                     one("Turn each", some, function() change("Turn each", list, edit.turnedEach(list, true)) end),
                     one(`Copy {#pieces} pieces of furniture`, #pieces > 0 and ctx.settings.decorating_copy, function()
                         clip = furniture(around)
-                        put("Copy", clip, {})
+                        put("Copy", clip, {}, ctx.settings.decorating_copy_price)
                     end),
-                    one("Put the copy again", clip ~= nil and ctx.settings.decorating_copy, function() put("Copy", clip, {}) end),
+                    one("Put the copy again", clip ~= nil and ctx.settings.decorating_copy, function()
+                        put("Copy", clip, {}, ctx.settings.decorating_copy_price)
+                    end),
                     one("Store them", some, function() store("Stored", list) end),
                     one("Select all like this one", here ~= nil, function()
                         for _, thing in all do
@@ -257,7 +320,6 @@ return {
                 }
             end
 
-            local me = acnh.player()
             local at = me and me.body.position
             open = mapView.open({
                 title = "Decorating", over = over, width = WIDTH, height = ground.HEIGHT,
@@ -303,6 +365,12 @@ return {
                 end,
                 actions = actions,
                 onMove = read,
+                onUpdate = function()
+                    if ctx.settings.decorating_copy_price then
+                        index.step(BUILD_SECONDS)
+                        listed()
+                    end
+                end,
                 canClose = function() return not ground.isBusy() end,
                 onClose = function()
                     steps:clear()

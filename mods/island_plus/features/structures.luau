@@ -4,24 +4,14 @@
 local acnh = require("@acnh")
 local screen = require("@acnh/screen")
 local construction = require("./construction")
+local rules = require("./structures_rules")
 
 local GAME_LIMITS = { [8] = true, [10] = true } -- what the office asks for; other numbers are other questions
 local FULL = 0
-local VILLAGERS = { 9, 18 } -- the ids of the villagers' houses
-local FACILITIES = 7 -- shop, tailor, museum, office, airport, campsite, hotel; the tents before them take the same entries
-local MOVE = 1 -- a building that moves has two entries until it is done
 
 -- Entries that buildings still to come need
 local function kept()
-    local villagers, facilities = 0, 0
-    for _, one in construction.list() do
-        if one.id >= VILLAGERS[1] and one.id <= VILLAGERS[2] then
-            villagers += 1
-        elseif one.id > VILLAGERS[2] and one.kind ~= construction.BRIDGE and one.kind ~= construction.SLOPE then
-            facilities += 1
-        end
-    end
-    return VILLAGERS[2] - VILLAGERS[1] + 1 - villagers + math.max(FACILITIES - facilities, 0) + MOVE
+    return rules.kept(construction.list(), construction.BRIDGE, construction.SLOPE)
 end
 
 return {

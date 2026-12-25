@@ -330,4 +330,42 @@ do
     end
 end
 
+-- ---- ground that is higher than the setting allows, and copies put on high ground ----
+
+-- Raising leaves ground above the setting as it is, instead of digging it down to it
+do
+    local pieces, ground = island()
+    for level = 1, 5 do
+        for z = 5 + level, 25 - level do
+            for x = 5 + level, 35 - level do
+                pieces.level[z * W + x + 1] = level
+            end
+        end
+    end
+    local map = tiles.read(catalog, pieces)
+    local s = select.new(W, H)
+    s:rect(14, 13, 20, 16, true)
+    for _, want in { edit.raise(s, map, 1), edit.level(s, map, 5) } do
+        local after = assert(edit.apply(ground, map, want))
+        for i = 1, W * H do
+            assert(after[i] == map[i], "ground above the setting was changed")
+        end
+    end
+end
+
+-- A copy of a hill or of water stays what it is, however high the ground it is put on
+do
+    local _, ground = island()
+    local clip = { width = 3, height = 1, x = 0, z = 0, base = 0, cells = { { 0, 0, 0 }, { 1, 0, 3 }, { 2, 0, tiles.WATER } } }
+    local map = {}
+    for i = 1, W * H do
+        map[i] = 6
+    end
+    local want = edit.paste(clip, ground, map, 10, 10)
+    local at = 10 * W + 10 + 1
+    assert(want[at] == 6, "flat ground")
+    assert(want[at + 1] == 7, "a hill past the highest level has to stop there, not turn into water")
+    assert(want[at + 2] == 6 + tiles.WATER, "water has to stay water")
+end
+
 print("terrain copy: all good")

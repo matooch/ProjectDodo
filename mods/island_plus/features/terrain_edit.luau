@@ -96,7 +96,7 @@ local function attempt(ground, map, want, frozen, left)
         left[i] = left[i] or why
     end
     for i, cell in want do
-        local level = math.clamp(cell % 8, 0, highest)
+        local level = math.clamp(cell % 8, 0, math.max(highest, levels[i])) -- what is higher already is not dug down
         if ground.fixed[i] then
             leave(i, "fixed")
         elseif level ~= levels[i] and not frozen[i] then
@@ -349,7 +349,8 @@ function edit.paste(clip, ground, map, x, z, want)
         end
     end
     for n, i in at do
-        want[i] = clip.cells[n][3] + base
+        local cell = clip.cells[n][3]
+        want[i] = math.min(cell % 8 + base, 7) + cell - cell % 8 -- past 7 it would be read as water
     end
     return want
 end

@@ -1,14 +1,15 @@
 # One inside, one outside: result of the study (O11)
 
 **Go, after the third gate (25 December 2026).** Storage and decorating while apart work, and nothing was lost by it.
-It is still a probe, not a feature: the players were split and joined by hand through the phone.
+It is still a probe, not a feature. **Our own split and join** (step 1 of what is left) **works in the probe too**: no phone, no loading picture,
+nobody is moved, and player 1 stands still for about 0.2 s (up to 0.85 s on a busy PC). See its section below.
 
 | Third gate | Result |
 |---|---|
 | 1. Storage and decorating while apart | **Go.** All counts right after joining, saving and a restart |
 | 2. Both changing the island | **Go, with a rule:** join at the door. Two players taking one item in the same frame doubled it |
 | 3. Saving and a new day while apart | **Go.** Every save was whole; the day's work ran only once each time, in two tries |
-| 4. Joining from inside a building | **Works** through the phone. Our own way is still to be found |
+| 4. Joining from inside a building | **Works** through the phone. Our own way since then: seen outside and at a door |
 | 5. Furnished homes, finished museum | **Go** at 30 fps. Hardly measured at 120, and no home packed with furniture |
 | 6. The 30 minutes, two residents | **Go.** No hang, no fault; 114 turns a second on average instead of 120 |
 | 7. Letters, name tags | **Found and answered** in the probe |
@@ -252,9 +253,76 @@ This branch has that split screen merged in, but the probe was not built on it.
 
 ### What is still wrong
 
-1. **The split and join** are the game's phone menus, with a loading picture and both moved to the plaza.
+1. **The split and join** were the game's phone menus, with a loading picture and both moved to the plaza. Solved since, see the next section.
 2. **One item taken by both in the same frame** is doubled, and changes of the other are not drawn, while both are on the island unjoined.
 3. **Speed** at 120 fps with two islands or a large building, and on other cards.
+
+## Our own split and join (step 1)
+
+### What was read
+
+- **Who plays** is a table of 8 places at `*(0x53ee400)`, 0x13f0 bytes each: in use +0x13d4, which resident +0x13d5, somebody online +0x13d0.
+- **The co-op manager** is `*(0x4bd19d8)`: leader's place +0x158, co-op on +0x15c, how many follow +0x160, a list of who shall play
+  +0xf8 (count), +0x100, +0x108 (free entries), an own state +0x10 and the number of controllers it waits for +0x50.
+- **"Prepare the entry"** (0x7261d0) only empties that list and puts the leader in. The cards then add who was chosen. Nothing else is prepared.
+- **"Setup"** (0x724be0) does the work: it compares the list with the table, lets go of who is no longer in it, puts in who is new and loads
+  their model, sets the leader, turns co-op on for two or more and off for one, and tells the controllers how many there are.
+- **"Quit"** (0x726d24) makes a list with only the leader. "Setup" then ends the co-op.
+- **When:** the call goes to the stage `cGrowUpPlayerSwitch`, where nobody stands. The flow `System_GrowUp` calls "Setup" there and then asks for
+  an ordinary change of stage to the plaza. The controllers are asked for only after that, on the plaza (`System_SharePlay_Controller`).
+- **The second controller** is tied to its player only by order: first place, first controller. Pressing L and R does no more than swap the
+  controllers into that order (0x8b5ec0) and mark them as seen.
+
+### The way that works: only the other figure goes and comes
+
+Player 1's place is never loaded again, and nobody is moved. All of it is done with functions of the game's own:
+
+- **Making a figure:** 0x22564c0 (resident, where and how, way, online), which the game calls for each resident when a place starts.
+  It also works in the middle of a place, on a copy of the values it was last given.
+- **Taking a figure away:** 0x5fb3d0 (figure), the game's request to end any of its objects.
+- **A join:** list of two, "Setup", one frame later the figure of player 2 at the door, then 0x726c58, the end of the game's own join.
+  That last one starts the watch over the controllers and the leader's mark. Without it the camera stayed where it was after the next door they
+  took together.
+- **A split:** the state is copied. In place 0 player 2's figure is taken away, then list of one and "Setup". In place 1 player 2 makes an ordinary
+  change of stage through the door; while nobody stands there: list of one (player 2) and "Setup". The watch over the controllers is ended in both.
+- **Only when free:** both must stand, walk or run. With the pockets open the request waited until they were closed. A join also waits
+  until a second controller is connected: with too few the game itself ends the party and goes back to the last auto-save.
+
+### Ten splits and joins in one run
+
+Seen on 25 December 2026, once before and once after the last correction (0x726c58), each time in one running game:
+
+- Ten rounds, each: together outside; split; player 2 in their home, player 1 outside; both walk with their own controller; join.
+  Odd rounds joined beside player 1, even rounds at player 2's door with player 1 a few steps away. No hang and no failed round.
+- While apart player 1 laid 4 items on the island and player 2 laid 3 in their home (tries at taken spots were refused by the game).
+- Then saved from the phone and started again on the ordinary build, as each resident: pockets, storage and the room equal for both.
+  Outside 3 of the 4 items were there. The same four laid in an ordinary game without any split leave the same 3 after a restart, so it is
+  the spot and not the split.
+- Ordinary doors after a join of our own, both together: in, out, and walking on, with the camera and the leader's mark as after the phone's join.
+
+### How long somebody stands still
+
+| | Player 1 (stays) | Player 2 (goes through the door) |
+|---|---|---|
+| Split | about 0.2 s (190 to 245 ms). With the graphics card and the PC busy with another program: 0.35 to 0.85 s | the same, then an ordinary door: 2.8 s until they stand in the room, since each place gets half the turns at 60 a second |
+| Join | about 0.02 s (busy PC: up to 0.11 s), no frame longer than 0.034 s after it | figure there after 2 frames (0.07 s) |
+
+The copy is still a plain one of the whole state.
+
+### Faults found and removed on the way
+
+- **Turns stood still for up to 45 seconds** after some splits: the game's sound thread was copied while it waited inside the runtime, a point it seldom
+  comes back to. No split or turn is made there now; the runtime leaves out one signal so that the thread rests at its usual place.
+- **Threads of ended places were counted again at every split** (8, 16, ... 1084 after ten) and slowed it down. Now 8 each time.
+- **Player 1 once came along into the house:** the short moment with nobody in the place was missed. The list is now also set in the function that
+  makes the figures. It came up once in 13 splits; not again in the 20 since.
+
+### Not tried
+
+- A join inside a building where player 1 already is, or in a shop or the museum, by this way.
+- A split or join while a villager talks to somebody or a visitor is there; only pockets and the follower's catching up were seen to make it wait.
+- A real door: the test asks for it by command, next to the door. There is no fade yet, so player 2's figure vanishes and appears at once.
+- Whether something else than the camera and the controllers keeps note of who is there (none seen). Memory grows by about 9 MB a round.
 
 ## Player 2 as a full player
 
@@ -271,8 +339,8 @@ accepts this (25 December 2026). Apart, each is the leader of their own place.
 
 | Hole | Answer |
 |---|---|
-| Both go into the same building | They must be joined first. Joining with player 2 inside works, through the phone |
-| One comes out while the other is far away | Coming out works. Joining puts both on the plaza; keeping them where they are needs our own way |
+| Both go into the same building | They must be joined first. Joined outside, both go in by the ordinary door as in the normal game (seen) |
+| One comes out while the other is far away | Joining puts player 2 at their door and the game then brings them to player 1, as it does when a follower is too far away |
 | Both decorate, or one decorates the home the other is in | Only the owner can decorate a home, so in one home it does not come up. Both decorating their own at once: likely, not tried |
 | Both use one storage | Does not come up: each resident has their own. Both open at once was counted right |
 | Same character for both, or needed in two places | Possible to happen: each state has its own characters. Keeping each in one place needs our own rule; not tried |
@@ -288,10 +356,10 @@ accepts this (25 December 2026). Apart, each is the leader of their own place.
 
 ## The parts, in order
 
-The third gate is passed. What is left, nothing of it begun:
+The third gate is passed, and step 1 is shown in the probe. Steps 2 to 6 are not begun:
 
-1. **Our own split and join**, without phone, loading picture or moving anybody, and only when nothing is in progress.
-   *Risk: high; only the game's own way has been shown.* It comes first, since all else depends on it.
+1. **Our own split and join**, without phone, loading picture or moving anybody, and only when nothing is in progress. **Shown in the probe**
+   (see above); to be written properly together with step 2.
 2. **Turns made properly** in the runtime instead of the probe, on the split screen of `island-plus`. *Risk: medium.*
 3. **Doors**: split and join at a real door, a shorter pause. *Risk: medium.*
 4. **The rules** of the table above: characters, leaving, controllers, the same item at once, clock. *Risk: medium, much work.*
@@ -302,7 +370,6 @@ For information: fewer buildings would not make this much smaller, since most of
 
 ## Not known
 
-- Whether the two can be joined without the game's call and its loading picture, and how long that would take.
 - One character needed in both places; holidays; a shop closing; 5:00 in a talk.
 - How it sounds.
 - Speed at 120 fps in large buildings and packed homes, and on other cards. The swap uses a Linux call; other systems need another way.

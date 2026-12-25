@@ -10,13 +10,19 @@ local land_write = require("./land_write")
 
 local BUILT = "CampSiteBuilt" -- EventFlagsLandParam
 local CAMP = 0x114 -- a SaveNpcCamp
+local CAMPSITE = 4 -- a SaveCampSite
+local EMPTY = 2 -- CampSiteLevel: 1 the site, 2 built, 3 with a tent
 local CALLED = "AmiiboCampSiteCall" -- the game's "called one today", which setting a camper sets
 
 local types = acnh.define({
     IslandPlusCamp = {
         -- What the event SetAmiiboCamperNPC does with the villager it read: the camper, the furniture in their tent and
         -- the list of those who came. `id` is a villager's three bytes: species, variant, personality
-        functions = { setVisitor = "0x26c6680 bool(ptr camp, ptr id)" },
+        functions = {
+            setVisitor = "0x26c6680 bool(ptr camp, ptr id)",
+            -- The campsite's part of the day change: with a camper written it pitches the tent
+            night = "0x25d6994 void(SaveCampSite* site, DayChange* change)",
+        },
     },
 })
 
@@ -33,6 +39,12 @@ local function invite(one)
     land_write.changed(camp, CAMP)
     acnh.setFlag(CALLED, before) -- so that it can be done again today
     if done then
+        local site = acnh.land().CampSite
+        site.CampSiteLevel.Enum = EMPTY -- so that the night sees one arrive, also after another
+        local change = types.DayChange.temp()
+        change.days = 1
+        types.IslandPlusCamp.night(site, change)
+        land_write.changed(site._address, CAMPSITE)
         for _, resident in acnh.players() do
             resident:setFlag("CampFirstTalk", 0) -- a new face: as the amiibo call does
         end
@@ -78,6 +90,7 @@ local function open(page)
 end
 
 return {
+    invite = function(id) return invite(picker.find(id)) end,
     title = "Campsite",
     settings = {
         { "camper_app", false, name = "Choose the camper (unfinished)",

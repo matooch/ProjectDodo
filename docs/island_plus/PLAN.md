@@ -209,9 +209,4 @@ is what the file says of itself.
 | `unlocks.luau` | Unlocks (S2): from day 2 every resident has the recipes, the tool ring, full pockets and the permits. Only "you may" flags are set |
 | `villager_picker.luau` | One screen to choose a villager, for the campsite and for saying goodbye: every villager with icon, name, species and personality |
 | `when_free.luau` | What camper and moveout do waits until the player is free, then loads the island again where they stand |
-
-Not written:
-
-| File | What it says |
-|---|---|
-| `special_homes.luau` | "Not written yet", pointing at [BRIEFS.md](BRIEFS.md) |
+| `special_homes.luau` | Homes for Isabelle and the twins: build, decorate, outside, move, take away. Nobody lives in them yet; the twins' evenings are brief O12 |

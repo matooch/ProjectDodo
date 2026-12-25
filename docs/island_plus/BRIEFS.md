@@ -204,6 +204,48 @@ arrivals, the flight scenes and visitors.
 Fallback if step 2 or 3 fails: two copies through local play (`docs/LOCAL_PLAY.md`).
 *Done:* two players on opposite sides of the island, each fully visible and in control, for 30 minutes.
 
+**O12 Timmy and Tommy at home when the shop is closed.** Needs O8 (their home) and O1 (the clock). Go or no-go after step 1.
+*For the player:* Nook's Cranny closes at 22:00 and opens at 8:00. In between, the twins are in their home: walk in, find
+both there, talk to them. In the morning they are behind the counter again.
+
+Known (read in the game's files, 3.0.3):
+- *Hours.* The table at main+0x407fb5a, entry 0, has Nook's Cranny open from 8 to 22. `clock.luau` now sets its `always`
+  byte (setting `clock_shops`, D7), so today there are no off hours. In the 20-minute day, closed is about 6 minutes real time.
+- *Characters.* Timmy and Tommy are `rcm` and `rct` (which is which: guess). Each has one flow for the shop
+  (`AI_NPC_Rcm_Shop`, `AI_NPC_Rct_Shop`) and one for elsewhere (`AI_NPC_Rcm`, `AI_NPC_Rct`). Outside the shop `rct` waits in
+  place, except in the stage `cField`, where he uses `cBlockWander`, a state villagers also use indoors.
+- *Making them.* The event action at 0xbb0e60 makes any character at a place, through 0x201d110. Read, never run by us.
+- *Precedent.* Villagers do visit player houses (stage check `cVisitPHouse`, flow `AI_NPC_Quest_VisitP`): characters can
+  stand and move there. Whether special characters can use that path is not known.
+- *Talk.* `SNPC_rcm` `Root` goes by the shop's level into the ordinary shop conversation. Unchanged, they would sell at home.
+
+Steps:
+1. **Spike.** On a copy of the snapshot `special_homes`, enter player house 6 and make `rcm` there with 0x201d110, then
+   `rct`. If it crashes or nobody shows, trace its two callers (0xbb1414, 0x201ede4) and how a visiting villager is made.
+   *Go:* both stand there, and leaving and entering ten times gives neither a crash nor a double. *No-go:* report why.
+2. **When.** One function `isHome()`: the home stands, the shop is built, and it is closed by the game's own answer
+   (reader 0xfafca8), not by a second copy of the hours. Before the shop is built they work in Resident Services: not home.
+   While `twins_home` is on and the home stands, entry 0 of the table gets its own `always` back. The Able Sisters stay as set.
+3. **Where.** Two free floor cells in the first room, away from the door and reachable; none free: nobody shows, no error.
+   Decided when the house loads. If the shop opens while the player is inside, they stay until the player leaves. Take them
+   out while the room is being decorated.
+4. **What they do.** Stand and look at the player first. Then wandering (`cBlockWander`). Sleep after midnight only if they
+   have the animation.
+5. **What they say.** A few short lines of our own, one finishing the other's, by the hour and by whether the player
+   decorated since. No selling. Our own text only, none of the game's.
+
+Rules: setting `twins_home`, on by default. Nothing in the save: without the mod the home is empty, as now. Not online.
+Moving or taking away the home needs no extra step. If an event has them elsewhere that evening, the event wins.
+
+Decision for the user (D20): the shop has to close for this. Suggested: it keeps its hours while the twins have a home; the
+phone's Catalog and Turnips stay open at night. Alternative: the shop never closes and the twins are never home.
+
+Test: enter at 21:50, 22:10, 3:00 and 8:10; be in the shop at 22:00 and in the home at 8:00; a full room; decorating
+with them there; two players; save, quit, restart in the home; the setting off; no home; the save without the mod.
+Out of scope: walking between shop and home, Isabelle (her office never closes, so she has no off hours; step 1 would serve her too).
+*Done:* five nights in a row both are home while the shop is closed, and never in two places; they talk without selling; the
+shop works every morning; nothing of it is in the save.
+
 ## On hold
 
 **O11 One inside, one outside.** Future nice-to-have: do not start without the user's go. Needs O10 steps 1 to 4. Research spike, then go or no-go. O10 must not depend on it.

@@ -323,15 +323,27 @@ return {
             choose("Homes for Isabelle and the twins", entries, over)
         end
 
-        -- The eighth place goes to a resident. Also with the app switched off: their tent would be lost
-        local function makeRoom()
+        -- A new resident for whose tent no place is left: one of these homes can make room, but only when they say so. Also
+        -- with the app switched off, as the game would take the tent and put it nowhere
+        local asking = false -- or answered with no, until the game is started again
+        local function askForRoom()
             for i = #OWNERS, 1, -1 do
                 local owner = OWNERS[i]
-                if special.find(owner.slot) and special.remove(owner.slot) then
-                    return `{owner.whose} made room for your tent.`
+                if special.find(owner.slot) then
+                    asking = true
+                    screen.confirm({ text = `No house is left for your tent. Take {owner.whose} away, with everything in it?` }, function(yes)
+                        if yes then
+                            asking = false
+                            wanted = function()
+                                return if special.remove(owner.slot) then `{owner.whose} made room for your tent.` else nil
+                            end
+                        else
+                            told = "Do not set up your tent yet: it would be lost. Take a home away first."
+                        end
+                    end)
+                    return
                 end
             end
-            return nil
         end
 
         local asked = 0
@@ -342,8 +354,8 @@ return {
                 return
             end
             asked = (asked + 1) % CALM
-            if asked == 0 and not wanted and not told and ctx.active() and special.needsRoom() then
-                wanted = makeRoom
+            if asked == 0 and not wanted and not told and not asking and ctx.active() and special.needsRoom() then
+                askForRoom()
             end
             if wanted and ctx.active() then
                 local act = wanted

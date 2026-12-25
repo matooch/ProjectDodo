@@ -94,7 +94,7 @@ local function colorCount()
     if #entry.variants > 1 then
         table.insert(parts, `colour {variant} of {#entry.variants}`)
     end
-    if entry.bodies > 1 then
+    if entry.bodies > 1 and #entry.variants <= 1 then
         table.insert(parts, `colour {body + 1} of {entry.bodies}`)
     end
     if entry.fabrics > 1 then
@@ -256,7 +256,7 @@ app = screen.new({
             count = value
         end, { min = 1, max = MOST, size = 32, width = 90 })
         local turns = side:row({ gap = 12, visible = function()
-            return picked ~= nil and (#picked.variants > 1 or picked.bodies > 1)
+            return picked ~= nil and (#picked.variants > 1 or picked.bodies > 1) -- variants first: see turnColor
         end })
         turns:button({ text = "Colour -", width = 250, height = 60, size = 28, onPress = function() turnColor(-1) end })
         turns:button({ text = "Colour +", width = 250, height = 60, size = 28, onPress = function() turnColor(1) end })
@@ -290,7 +290,7 @@ app = screen.new({
     onOpen = function()
         search, note = nil, ""
         if index.done then
-            filter()
+            show(app, grid) -- not what was found and picked last time
         end
     end,
 })

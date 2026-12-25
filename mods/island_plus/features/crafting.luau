@@ -161,7 +161,10 @@ local function craft(me, recipe)
     local taken = {}
     local function giveBack()
         for id, count in taken do
-            me:give(id, count)
+            local got = me:give(id, count)
+            if got < count then
+                me:store(id, count - got)
+            end
         end
     end
     for _, material in recipe.materials do
@@ -177,6 +180,9 @@ local function craft(me, recipe)
     local got = me:give(recipe.product, recipe.made)
     got += me:store(recipe.product, recipe.made - got)
     if got < recipe.made then
+        if got == 0 then
+            giveBack()
+        end
         print(`island_plus: crafting: only {got} of {recipe.made} {recipe.name} found room`)
         return false, "There is no more room."
     end

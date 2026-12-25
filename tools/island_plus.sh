@@ -21,6 +21,13 @@ B=$REPO/private/build-player SRC=$REPO ENTRY=island-plus TITLE="Animal Crossing 
 fail() { echo "island_plus: $*" >&2; exit 1; }
 [ -n "$OUT" ] || fail "say where the game folder is: OUT=<folder> in private/island_plus.conf"
 [ -f "$OUT/game.ini" ] || fail "$OUT is no prepared game folder (prepare/README.md)"
+# A setting's value in the game's config.ini: as "video.frame_rate = 120", or "frame_rate = 120" under [video] as the game saves it
+setting() {
+  awk -v want="$1" '/^[[:space:]]*\[/ { group = $0; gsub(/[][[:space:]]/, "", group); next }
+    { at = index($0, "="); if (!at) next; key = substr($0, 1, at - 1); value = substr($0, at + 1); gsub(/[[:space:]]/, "", key)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", value); if (key == want || group "." key == want) found = value }
+    END { print found }' "$OUT/config.ini" 2>/dev/null || true
+}
 playing() { local o=${1:-$OUT}; [ -f "$o/user/save.lock" ] && command -v fuser >/dev/null && fuser -s "$o/user/save.lock" 2>/dev/null; }
 
 FIRST=$OUT
@@ -82,7 +89,7 @@ build() {
   mkdir -p "$OUT/mods/island_plus"
   rsync -a --delete mods/island_plus/ "$OUT/mods/island_plus/"
   install -D -m 755 "$B/acnh" "$OUT/bin/acnh.new" && mv "$OUT/bin/acnh.new" "$OUT/bin/acnh"
-  grep -qs '^game\.mods' "$OUT/config.ini" || echo 'game.mods = island_plus' >> "$OUT/config.ini"
+  [ -n "$(setting game.mods)" ] || echo 'game.mods = island_plus' >> "$OUT/config.ini"
   echo "Built $(git log -1 --format='%h %s')$([ -z "$(git status --porcelain -- runtime mods modkit)" ] || echo ', with changes that are not committed')"
   cd "$REPO"
   echo "Start it with: tools/island_plus.sh play$WHICH"
@@ -100,9 +107,8 @@ play() {
   export NX_DATA_ROOT=$OUT
   if [ ! -f "$OUT/user/device_save/main.dat" ]; then  # no island yet: its first day is played without the mod (its README)
     local mods
-    setting() { sed -n "s/^$1[[:space:]]*=[[:space:]]*//p" "$OUT/config.ini" 2>/dev/null | tail -1; }
-    mods=$(setting 'game\.mods' | tr ',' '\n' | tr -d ' ' | grep -vx island_plus | paste -sd, - || true)
-    case $(setting 'video\.frame_rate') in 60) mods+=${mods:+,}speedfix60;; 120) mods+=${mods:+,}speedfix120;; esac
+    mods=$(setting game.mods | tr ',' '\n' | tr -d ' ' | grep -vx island_plus | paste -sd, - || true)
+    case $(setting video.frame_rate) in 60) mods+=${mods:+,}speedfix60;; 120) mods+=${mods:+,}speedfix120;; esac
     export NX_MODS=$mods
     local text="New island: Island Plus waits. After your first night, save and end, then start the game again."
     echo "$text"; command -v notify-send >/dev/null && notify-send "Animal Crossing" "$text" || true

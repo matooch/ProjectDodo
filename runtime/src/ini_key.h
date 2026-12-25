@@ -20,7 +20,7 @@ inline std::string ini_full_key(const std::string& section, const std::string& k
     // Saving splits online.rustendo.tls_pins into rustendo.tls_pins under [online]: a dotted key is full only when it
     // starts with a top-level group.
     // shortcut: the groups config_get uses today; add one here when a new top-level group appears.
-    static const char* const kGroups[] = {"audio", "controls", "discord", "game", "input",
+    static const char* const kGroups[] = {"agent", "audio", "controls", "discord", "game", "input",
                                           "mods", "online", "ui", "video"};
     const std::string head = k.substr(0, k.find('.'));
     for (const char* g : kGroups)

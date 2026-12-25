@@ -2387,16 +2387,22 @@ local function scroll(node, passed)
     local y, half = plain(content.props.y, 0), node.height / 2
     local margin = if node.ring then 0 else MARGIN -- a list's line is at its edge, as the game's
     local top, bottom = offset + focused.height / 2 + margin, offset - focused.height / 2 - margin
+    local least, most = math.min(-half - bottom, half - top), math.max(-half - bottom, half - top)
     local wanted
     if content.height / 2 - bottom <= node.height then
         wanted = node.start -- the first texts with the first buttons
     else
-        wanted = math.clamp(y, math.min(-half - bottom, half - top), math.max(-half - bottom, half - top))
+        wanted = math.clamp(y, least, most)
     end
-    if node.ring and wanted ~= y then -- on to the line that has all of it
-        local lines = (wanted - node.start) / node.ring.pitch
-        lines = if wanted > y then math.ceil(lines - 0.001) else math.floor(lines + 0.001)
-        wanted = node.start + lines * node.ring.pitch
+    if node.ring then -- to a line, the nearest that has all of it: not to rest between two once that is seen
+        local pitch = node.ring.pitch
+        local lines = math.round((wanted - node.start) / pitch)
+        if node.start + lines * pitch < least - 0.1 then
+            lines += 1
+        elseif node.start + lines * pitch > most + 0.1 then
+            lines -= 1
+        end
+        wanted = node.start + lines * pitch
     end
     wanted = math.clamp(wanted, node.start, node.start + mostOf(node))
     if wanted ~= y then

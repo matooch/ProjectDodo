@@ -237,8 +237,7 @@ Steps:
 Rules: setting `twins_home`, on by default. Nothing in the save: without the mod the home is empty, as now. Not online.
 Moving or taking away the home needs no extra step. If an event has them elsewhere that evening, the event wins.
 
-Decision for the user (D20): the shop has to close for this. Suggested: it keeps its hours while the twins have a home; the
-phone's Catalog and Turnips stay open at night. Alternative: the shop never closes and the twins are never home.
+Decided (D20): Nook's Cranny closes at night while the twins have a home. The phone's Catalog and Turnips stay open.
 
 Test: enter at 21:50, 22:10, 3:00 and 8:10; be in the shop at 22:00 and in the home at 8:00; a full room; decorating
 with them there; two players; save, quit, restart in the home; the setting off; no home; the save without the mod.

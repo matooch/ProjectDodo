@@ -115,7 +115,7 @@ The dates avoid the northern tournament Saturdays. Other events are also switche
 
 The suggestion is what the briefs assume unless you say otherwise.
 
-D1, D2 and D4 are confirmed. D3 and D19 are decided: one instance, one shared island. The rest stand as suggested.
+D1, D2 and D4 are confirmed. D20 is decided. D3 and D19 are decided: one instance, one shared island. The rest stand as suggested.
 
 | | Decision | Suggestion | Alternative |
 |---|---|---|---|
@@ -138,6 +138,7 @@ D1, D2 and D4 are confirmed. D3 and D19 are decided: one instance, one shared is
 | D17 | Hemisphere | Follows the save | |
 | D18 | Redd | Beside the day's normal visitor. Fakes stay, at least one genuine piece the museum lacks each day | Genuine art only |
 | D19 | If one game cannot hold two places | **Decided:** one shared island. Both players are full residents. They enter buildings together | Linked copies, only if the second camera itself fails |
+| D20 | Nook's Cranny while the twins have a home | Decided: closed from 22:00 to 8:00, the twins are at home then | Never closed, the twins never home |
 
 ## 7. Order of work
 

@@ -13,6 +13,7 @@
 --   actions()                     { { text, f, enabled }... } of the menu
 --   history                       terrain_history's; onMove() after an undo or redo
 --   canClose()                    false while it must not
+--   plain                         only A, ZL and B: nothing to undo, turn or brush (choosing a place)
 local screen = require("@acnh/screen")
 local select = require("./terrain_select")
 local mesh = require("./terrain_mesh")
@@ -341,6 +342,7 @@ local function update(self, passed)
     end
 end
 
+local PLAIN_HELP = "A  put it here\nZL  closer\nB  back"
 local HELP = "A  select / put down\nHold ZR + A  take away\nY  box, brush, same\nX  what to do with it\nL / R  undo, redo\nZL  closer\n-  history\nB  back"
 
 local function build(self, root)
@@ -377,13 +379,15 @@ local function build(self, root)
         table.insert(lines, "")
         if os.clock() < (self.saidTill or 0) then
             table.insert(lines, self.said)
-        else
+        elseif not self.options.plain then
             table.insert(lines, if self.placing then "Put it with A, turn it with L or R" else `{MODES[self.mode]}, {self.selection.count} selected`)
         end
-        table.insert(lines, `{self.options.history.done} to undo, {#self.options.history.steps - self.options.history.done} to redo`)
+        if not self.options.plain then
+            table.insert(lines, `{self.options.history.done} to undo, {#self.options.history.steps - self.options.history.done} to redo`)
+        end
         return table.concat(lines, "\n")
     end, { y = 170, size = 32, width = 540, height = 330, align = "left", room = 240 })
-    side:text(HELP, { y = -210, size = 30, width = 540, height = 400, align = "left" })
+    side:text(if self.options.plain then PLAIN_HELP else HELP, { y = -210, size = 30, width = 540, height = 400, align = "left" })
     self.stale = { ground = true }
 end
 
@@ -421,23 +425,27 @@ function map.open(options)
             end
         end
     end
+    local keys = {
+        a = { false, function() decide(self) end }, -- the guides have "Select" already
+        x = { "Actions", function() self:actions() end },
+        y = { "Box, brush, same", function()
+            self.mode, self.corner = self.mode % #MODES + 1, nil
+            self.stale.marks = true
+        end },
+        l = { "Undo", turn(-1) },
+        r = { "Redo", turn(1) },
+        zl = { false, function()
+            self.zoom = self.zoom % #options.zooms + 1
+            clampView(self)
+            self:redraw()
+        end },
+        minus = { false, function() self:showHistory() end },
+    }
+    if options.plain then -- nothing to undo, turn or brush: only choosing a place
+        keys = { a = keys.a, zl = keys.zl }
+    end
     self.screen = screen.new({
-        keys = {
-            a = { "Select", function() decide(self) end },
-            x = { "Actions", function() self:actions() end },
-            y = { "Box, brush, same", function()
-                self.mode, self.corner = self.mode % #MODES + 1, nil
-                self.stale.marks = true
-            end },
-            l = { "Undo", turn(-1) },
-            r = { "Redo", turn(1) },
-            zl = { false, function()
-                self.zoom = self.zoom % #options.zooms + 1
-                clampView(self)
-                self:redraw()
-            end },
-            minus = { false, function() self:showHistory() end },
-        },
+        keys = keys,
         build = function(root) build(self, root) end,
         onBack = function() back(self) end,
         onUpdate = function(passed) update(self, passed) end,

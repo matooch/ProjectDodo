@@ -150,7 +150,7 @@ return {
             local at = acnh.player().body.position
             open = mapView.open({
                 title = owner.whose, over = over, width = ground.WIDTH, height = ground.HEIGHT, area = AREA, zooms = { 12, 28 },
-                colors = COLORS, history = history.new(1),
+                colors = COLORS, history = history.new(1), plain = true,
                 x = math.clamp(at.x // ground.CELL - ground.FIRST, AREA.x, AREA.x + AREA.across - 1),
                 z = math.clamp(at.z // ground.CELL - ground.FIRST, AREA.z, AREA.z + AREA.down - 1),
                 colorOf = function(i)

@@ -275,6 +275,9 @@ app = screen.new({
                 search = if typed == "" then nil else string.lower(typed)
                 show(app, grid)
             end)
+            if app.root then
+                app.root:tween({ alpha = 1 }, 0.01) -- not faded under the keyboard: the phone would show through
+            end
         end)
         app:key("zr", "Colour", function() turnColor(1) end, { repeats = true })
         app:key("zl", "Colour back", function() turnColor(-1) end, { repeats = true })

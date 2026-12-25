@@ -22,6 +22,12 @@ and `nvn_vk.cpp`. It checks that the game is 3.0.3 and stays off otherwise.
   menu holds one picture.)
 - **Split and join.** Two views from `video.split_apart` (95 units, 9 and a half tiles) on, one again under `video.split_join`
   (70).
+- **Nothing jumps in between.** Walking apart, the two halves first are the halves of the one picture, both from the game's
+  own camera; in half a second each camera goes to its player while the part of its frame that is shown slides from its
+  half to the middle, and the line fades in. Together it runs back. The player on the left gets the left half, chosen each
+  time they part. When one picture is needed while they are apart, the line slides instead until the main player's view has
+  the whole width, so no camera crosses the island; the view stays on the main player until the game's camera, which starts
+  between the two, has come to them.
 - **One picture for** pockets, phone, conversations, buildings and every other state of the camera but walking and fishing, and
   while a message window is up (over the main player).
 - **Buildings.** The game itself takes everybody along when the main player goes in, from any distance, and puts them down
@@ -33,6 +39,7 @@ and `nvn_vk.cpp`. It checks that the game is 3.0.3 and stays off otherwise.
 |---|---|
 | `video.split_screen` / `NX_SPLIT=1` | on |
 | `video.split_apart`, `video.split_join` | the two distances, in units (a tile is 10) |
+| `video.split_smooth` | seconds for the change between one picture and two (0.5); 0 cuts |
 | `NX_SPLIT_TEST=x,z` | without a second player: the second view is that far from the main one |
 | `NX_SPLIT_TRACE=1` | logs the cameras and the players' positions |
 | `NX_SPLIT_PULL=1` | leaves the game's pull-back count alone |
@@ -55,10 +62,20 @@ Milliseconds are processor time for each frame, of 8.3. So each player gets 60 p
 millisecond on the main thread, and two worker threads go from about 1 ms to 2 or 3. The highest possible rate was not found:
 the display's tick holds the game at 120. Built-in Radeon: 34 to 44 frames a second in the 120 fps game, 30 in the 30 fps one.
 
+## The clock, the map and the phone sign
+
+They look and sit as in one picture, over both halves, and come and go as the game has it: when the main player stands still.
+What the second player does makes no difference.
+
+- The game draws its UI over the finished scene, after the tonemap. `split_before_ui` runs in between: it lays the newest scene of
+  both views under the corners where the signs go (`kBands`), so the game itself draws and fades them over both, in every frame.
+- Outside those corners the UI belongs to a view (the marker over the main player, a name over a head) and is shown with it.
+- The scene is linear RGB10A2 and the window's picture encoded RGBA8, so there is a kept picture of each. While a view slides, what was
+  under its corners is taken from the first and encoded.
+- Something tied to a place in the world that comes under a corner can flicker there, as each view has it elsewhere. Not seen yet.
+
 ## Not done, or not known
 
-- The clock, the map and the phone sign sit in the corners, which two views cut off.
-- The change between one picture and two is a hard cut.
 - Temporal antialiasing, upscaling and frame generation are not switched off by the setting. They use the frame before, which is
   the other player's: leave them off. Not tried together.
 - Only two views: a third or fourth player has none.

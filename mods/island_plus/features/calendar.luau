@@ -351,7 +351,7 @@ function calendar.setup(ctx)
         return original() and not (clock.moment() and now.year > 2060 and now.year <= LAST_YEAR)
     end)
 
-    local birthdays = false
+    local birthdaysOf = 0 -- how many residents the villagers' birthdays were set for; 0: they are the game's
     game.onFrame(function()
         started = true
         if tooMany and acnh.player() then
@@ -362,9 +362,11 @@ function calendar.setup(ctx)
             end
             tooMany = nil
         end
-        local on = isOn() and ctx.settings.calendar_birthdays and acnh.player() ~= nil
-        if birthdays ~= on and setBirthdays(on) then
-            birthdays = on
+        -- Also while a day loads and nobody is on the screen: that is when the game sees whose birthday it is
+        local wanted = isOn() and ctx.settings.calendar_birthdays
+        local residents = if wanted then #acnh.players() else 0
+        if residents ~= birthdaysOf and not (wanted and residents == 0) and setBirthdays(wanted) then
+            birthdaysOf = residents
         end
     end)
 

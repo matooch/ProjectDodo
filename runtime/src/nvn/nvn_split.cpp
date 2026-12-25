@@ -231,6 +231,9 @@ void off_screen(CPU& c, uint64_t address, Fn original, int) {
                 st<uint32_t>(actor + 0x1f34, 0);
             }
     call_past_detour(c, address, original);
+    // Nor do two views need the face at the edge of the picture that says where a follower is (0, 0: none, as the game does)
+    if (const uint64_t players = global(kPlayers); players && g_apart)
+        for (int i = 0; i < 8; i++) st<uint64_t>(players + 0xf04 + uint64_t(i) * 8, 0);
 }
 
 bool install() {

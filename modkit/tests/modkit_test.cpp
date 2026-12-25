@@ -663,6 +663,29 @@ int main() {
     CHECK(data_saved.size() == 2 && data_saved[1].second.find("\"reloaded\":true") != std::string::npos);
     mk_destroy(s);
 
+    // mk_eval: scripts without files, as one mod
+    s = mk_create(&host);
+    std::string answer;
+    const auto eval = [&](const char* source, const char* input = nullptr) {
+        return mk_eval(s, "agent", source, input, [](void* to, const char* json, size_t size) { static_cast<std::string*>(to)->assign(json, size); }, &answer);
+    };
+    CHECK(eval("local a = ... print('hi', a.n) return { a.n + 1, a.text }", R"({"n":2,"text":"é"})"));
+    CHECK(answer == R"({"ok":true,"result":[3,"é"],"printed":"hi 2\n"})");
+    CHECK(eval("assert(game.data == nil)") && answer == R"({"ok":true,"result":null,"printed":""})");
+    CHECK(!eval("print('before') error('no \"way\"', 0)") && answer.starts_with(R"({"ok":false,"error":"no \"way\")") && answer.ends_with(R"("printed":"before\n"})"));
+    CHECK(!eval("error('busy: x', 0)") && !eval("error('busy: x', 0)") && answer.starts_with(R"({"ok":false,"error":"busy: x)"));  // told each time
+    CHECK(!eval("return 1 +") && answer.starts_with(R"({"ok":false,"error":)"));
+    CHECK(!eval("return print") && answer.find("it ran, but") != answer.npos);
+    CHECK(!eval("return 1", "[1") && !eval("while true do end") && answer.find("ran for too long") != answer.npos);
+    CHECK(eval("game.onFrame(function() print('still') end)"));
+    g_log.clear();
+    mk_frame(s);
+    CHECK(g_log.find("[agent] still") != g_log.npos && eval(nullptr));
+    g_log.clear();
+    mk_frame(s);
+    CHECK(g_log.empty() && eval("return 1"));
+    mk_destroy(s);
+
     // What one mod may have
     write_file("greedy/main.luau", R"lua(
         assert(not pcall(function()

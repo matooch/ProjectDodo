@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 #include <modkit.h>
 
@@ -20,6 +21,8 @@ void add_frame_callback(FrameFn fn);
 void mods_save();
 // The presenter, inside an ImGui frame
 bool mods_have_ui();
+// On the game's main thread, in mods_frame: mk_eval as the mod "agent" (agent_link.cpp). A null source unloads it
+std::string mods_eval(const char* source, const char* input);
 void mods_draw_ui(const mk_ui& ui);
 size_t mods_times(mk_time* times, size_t room);
 bool mods_loaded();  // whether there are any

@@ -917,7 +917,7 @@ target_sources(${NX_GAME} PRIVATE runtime/src/saves.cpp)
 if(NOT TARGET modkit)
     add_subdirectory(modkit)
 endif()
-target_sources(${NX_GAME} PRIVATE runtime/src/mods.cpp)
+target_sources(${NX_GAME} PRIVATE runtime/src/mods.cpp runtime/src/agent_link.cpp)
 target_link_libraries(${NX_GAME} PRIVATE modkit)
 if(NX_GAME STREQUAL "acnh")
     modkit_embed(${NX_GAME} modkit_libs.h "struct=${CMAKE_SOURCE_DIR}/modkit/lib/struct.luau"
@@ -927,6 +927,7 @@ if(NX_GAME STREQUAL "acnh")
         "acnh/_keyboard=${CMAKE_SOURCE_DIR}/modkit/games/acnh/keyboard.luau"
         "acnh/screen=${CMAKE_SOURCE_DIR}/modkit/games/acnh/screen.luau"
         "acnh/tables=${CMAKE_SOURCE_DIR}/modkit/games/acnh/tables.luau"
+        "acnh/agent=${CMAKE_SOURCE_DIR}/modkit/games/acnh/agent.luau"
         "acnh/types-3.0.3=${CMAKE_SOURCE_DIR}/modkit/games/acnh/types-3.0.3.luau")
 endif()
 

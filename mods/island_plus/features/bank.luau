@@ -28,8 +28,8 @@ end
 return {
     title = "Bank",
     settings = {
-        { "bank_on", true, name = "Bank app", info = "Loans and starter bells, in the phone" },
-        { "bank_starter", 500000, name = "Starter bells", info = "Paid once per island; 0 for none", min = 0, max = 1000000,
+        { "bank_on", true, name = "Bank app", info = "Loans and starter Bells, in the phone" },
+        { "bank_starter", 500000, name = "Starter Bells", info = "Paid once per island; 0 for none", min = 0, max = 1000000,
             step = 50000 },
     },
     setup = function(ctx)
@@ -51,7 +51,7 @@ return {
             end
             data.starter = true
             local amount = receive(me, math.floor(ctx.settings.bank_starter))
-            screen.toast(`{money.commas(amount)} starter bells arrived`, 4)
+            screen.toast(`{money.commas(amount)} starter Bells arrived`, 4)
             return true
         end
 
@@ -69,7 +69,7 @@ return {
             if paid > 0 then
                 data.owed = owed
                 receive(me, paid)
-                screen.toast(`Borrowed {money.commas(paid)} bells`, 3)
+                screen.toast(`Borrowed {money.commas(paid)} Bells`, 3)
             end
         end
 
@@ -78,7 +78,7 @@ return {
             local taken, owed = money.repay(data.owed, me:bells() + me:savings(), amount)
             if taken > 0 and pay(me, taken) then
                 data.owed = owed
-                screen.toast(`Repaid {money.commas(taken)} bells`, 3)
+                screen.toast(`Repaid {money.commas(taken)} Bells`, 3)
             end
         end
 
@@ -87,7 +87,7 @@ return {
                 screen.toast("Nothing to do that with", 3)
                 return
             end
-            screen.prompt({ max = most, title = title, unit = "bells" }, function(amount)
+            screen.prompt({ max = most, title = title, unit = "Bells" }, function(amount)
                 if amount and amount > 0 and on() then
                     done(amount)
                 end
@@ -135,7 +135,7 @@ return {
                     end)
                 end })
                 column:button({
-                    text = "Get starter bells",
+                    text = "Get starter Bells",
                     visible = function()
                         return not ledger().starter and ctx.settings.bank_starter > 0
                     end,

@@ -109,13 +109,13 @@ return {
                 left -= bunches
             end
             if bought == 0 then
-                screen.toast("No turnips bought: no bells or no room", 3)
+                screen.toast("No turnips bought: no Bells or no room", 3)
                 return
             end
             local first, second = money.split(bought * data.buy, me:bells(), me:savings())
             me:addBells(-first)
             me:addSavings(-second)
-            screen.toast(`{bought} turnips for {money.commas(bought * data.buy)} bells`, 3)
+            screen.toast(`{bought} turnips for {money.commas(bought * data.buy)} Bells`, 3)
         end
 
         local function sellAll()
@@ -141,7 +141,7 @@ return {
                 mem.write("u64", item._address, EMPTY)
             end
             me:addSavings(total - me:addBells(first))
-            screen.toast(`{count} turnips sold for {money.commas(total)} bells`, 3)
+            screen.toast(`{count} turnips sold for {money.commas(total)} Bells`, 3)
         end
 
         phone.app({

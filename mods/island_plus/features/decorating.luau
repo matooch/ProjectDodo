@@ -148,7 +148,7 @@ return {
                     if not total then
                         return shown(label, nil, `The catalog does not know what {missing} costs`)
                     elseif missing > 0 then
-                        return shown(label, nil, `{money.commas(missing)} more bells are needed`)
+                        return shown(label, nil, `{money.commas(missing)} more Bells are needed`)
                     end
                     paid = total
                 end
@@ -174,7 +174,7 @@ return {
                         if paid then
                             local have = buy.money(payer)
                             if have < paid then
-                                return false, `{money.commas(paid - have)} more bells are needed`
+                                return false, `{money.commas(paid - have)} more Bells are needed`
                             end
                         end
                         local made, reason = replace(before, after)

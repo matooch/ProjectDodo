@@ -130,7 +130,9 @@ return {
                 if open then
                     open:redraw()
                 end
-                screen.toast(if ok then label else why, 2)
+                if open then
+                    open:say(if ok then label else why)
+                end
                 return ok ~= nil
             end
 
@@ -294,9 +296,9 @@ return {
                 local around = edit.moved(list, -open.x * 2, -open.z * 2)
                 local here = on[open.selection:index(open.x, open.z)]
                 return {
-                    one(`Move {#list} things`, some, function() put("Move", around, list) end),
+                    one(if #list == 1 then "Move 1 thing" else `Move {#list} things`, some, function() put("Move", around, list) end),
                     one("Turn each", some, function() change("Turn each", list, edit.turnedEach(list, true)) end),
-                    one(`Copy {#pieces} pieces of furniture`, #pieces > 0 and ctx.settings.decorating_copy, function()
+                    one(if #pieces == 1 then "Copy 1 piece of furniture" else `Copy {#pieces} pieces of furniture`, #pieces > 0 and ctx.settings.decorating_copy, function()
                         clip = furniture(around)
                         put("Copy", clip, {}, ctx.settings.decorating_copy_price)
                     end),

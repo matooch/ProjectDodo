@@ -72,7 +72,7 @@ return {
                     changes, why = nil, "Somebody or a door would be shut in"
                 end
                 if not changes or #changes == 0 then
-                    screen.toast(why or "Nothing here can be changed so", 2)
+                    open:say(why or "Nothing here can be changed so")
                     return false
                 end
                 local function put(which)
@@ -97,7 +97,7 @@ return {
                 end
                 local ok, reason = put("after")()
                 if not ok then
-                    screen.toast(reason, 2)
+                    open:say(reason)
                     return false
                 end
                 steps:push({ label = label, redo = put("after"), undo = put("before") })
@@ -107,7 +107,7 @@ return {
                 for _ in left do
                     kept += 1
                 end
-                screen.toast(if kept > 0 then `{label}. {kept} cells stay as they were` else label, 2)
+                open:say(if kept > 0 then `{label}. {kept} cells stay as they were` else label)
                 return true
             end
 

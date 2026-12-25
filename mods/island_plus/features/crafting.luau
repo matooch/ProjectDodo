@@ -10,7 +10,7 @@ local queue = require("./crafting_queue")
 local EMPTY = 0xfffe
 local COOKING = 2311512054 -- RecipeDataType of the kitchen's recipes, which are not offered
 local PER_FRAME = 4 -- crafts a frame: a long queue does not hold up the game
-local LINES = 9 -- of the queue and the materials, as many as the panel has room for
+local LINES = 7 -- of the queue and the materials, as many as the panel has room for
 
 -- The game's own: one of an item out of the pockets or the storage, the material store's count, a craft's stack size
 local types = acnh.define({

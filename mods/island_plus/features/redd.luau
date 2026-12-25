@@ -208,8 +208,8 @@ return {
                 for place, id in offer do
                     local row = column:row({ gap = 12, align = "center" })
                     row:image({ width = 76, height = 76, texture = function() return shownOf(id).picture end })
-                    local about = row:column({ gap = 2, grow = true })
-                    about:text(function() return shownOf(id).name end, { size = 26, room = 40, wrap = true })
+                    local about = row:column({ gap = 2, grow = 1 })
+                    about:text(shownOf(id).name, { size = 26, wrap = true })
                     about:text(`{money.commas(PRICE)} bells`, { size = 22, room = 32 })
                     -- Its word as the day goes, so a sale shows at once; then the button takes no press
                     row:button({
@@ -217,6 +217,7 @@ return {
                             return if money.artSold(money.artSales(data, date.today()), place) then "Sold" else "Buy"
                         end,
                         size = 30,
+                        width = 120, -- the rest of the row is the painting's name
                         enabled = function()
                             return money.artCanBuy(money.artSales(data, date.today()), place, player)
                         end,

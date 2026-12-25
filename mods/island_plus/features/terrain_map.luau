@@ -375,12 +375,31 @@ local function build(self, root)
     side:text(function()
         local lines = self.options.about(self.selection:index(self.x, self.z))
         table.insert(lines, "")
-        table.insert(lines, if self.placing then "Put it with A, turn it with L or R" else `{MODES[self.mode]}, {self.selection.count} selected`)
+        if os.clock() < (self.saidTill or 0) then
+            table.insert(lines, self.said)
+        else
+            table.insert(lines, if self.placing then "Put it with A, turn it with L or R" else `{MODES[self.mode]}, {self.selection.count} selected`)
+        end
         table.insert(lines, `{self.options.history.done} to undo, {#self.options.history.steps - self.options.history.done} to redo`)
         return table.concat(lines, "\n")
     end, { y = 170, size = 32, width = 540, height = 330, align = "left", room = 240 })
     side:text(HELP, { y = -210, size = 30, width = 540, height = 400, align = "left" })
     self.stale = { ground = true }
+end
+
+-- What a step did or why it did not: a toast is not seen over the map, so the panel says it for a few seconds
+function map:say(text)
+    local lines, line = {}, ""
+    for word in string.gmatch(text, "%S+") do
+        if line ~= "" and #line + #word >= 34 then
+            table.insert(lines, line)
+            line = word
+        else
+            line = if line == "" then word else `{line} {word}`
+        end
+    end
+    table.insert(lines, line)
+    self.said, self.saidTill = table.concat(lines, "\n"), os.clock() + 4
 end
 
 function map.open(options)

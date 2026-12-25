@@ -1532,6 +1532,9 @@ std::string compile(const std::string& source) {
     lua_CompileOptions options{};
     options.optimizationLevel = 1;
     options.debugLevel = 1;
+    // Else a value read as game.data.x stays what it was as the script loaded
+    static const char* const changing[] = {"game", nullptr};
+    options.mutableGlobals = changing;
     size_t size = 0;
     char* code = luau_compile(source.data(), source.size(), &options, &size);
     std::string text(code, size);

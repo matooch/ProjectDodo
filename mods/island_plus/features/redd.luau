@@ -55,7 +55,7 @@ local function sell(place, id, sales)
     local item = acnh.item(id)
     local pockets, stored = buy.purchase(me, item, 1, PRICE)
     if pockets + stored < 1 then
-        screen.toast(if PRICE > buy.money(me) then "Not enough bells" else "No room in your pockets or storage", 3)
+        screen.toast(if PRICE > buy.money(me) then "Not enough Bells" else "No room in your pockets or storage", 3)
         return
     end
     money.artBuy(sales, place, player)
@@ -65,7 +65,7 @@ local function sell(place, id, sales)
         gallery.SoldOut[place - 1] = true
         land_write.changed(gallery._address, types.SaveShopGallery.size) -- or the next save undoes it
     end
-    screen.toast(`Bought {item:name()} for {money.commas(PRICE)} bells`, 3)
+    screen.toast(`Bought {item:name()} for {money.commas(PRICE)} Bells`, 3)
 end
 
 local genuine, fakes -- every piece: { id, work, fake }
@@ -210,7 +210,7 @@ return {
                     row:image({ width = 76, height = 76, texture = function() return shownOf(id).picture end })
                     local about = row:column({ gap = 2, grow = 1 })
                     about:text(shownOf(id).name, { size = 26, wrap = true })
-                    about:text(`{money.commas(PRICE)} bells`, { size = 22, room = 32 })
+                    about:text(`{money.commas(PRICE)} Bells`, { size = 22, room = 32 })
                     -- Its word as the day goes, so a sale shows at once; then the button takes no press
                     row:button({
                         text = function()

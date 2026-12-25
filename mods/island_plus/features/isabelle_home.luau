@@ -17,10 +17,13 @@ local PHONE_LEFT, PHONE_RIGHT, PHONE_FRONT = 176, 192, 174 -- where one stands a
 local CHECK = 30 -- frames between two looks at who is outdoors
 local STAYS = 30 -- frames a player stands or sits there first
 
--- The game has no pajamas for Isabelle, and the players' do not fit. These do, in four colors
+-- The game has no pajamas for Isabelle, and the players' do not fit. These do: loungewear in four colors, and sandals to go
+-- with them. No lace shorts (BottomsTexPantsHotLace): Isabelle has no model for that shape and would have no bottoms on
 local OUTFITS = { 0, 1 } -- summer and winter at the office, in NpcSpClothSetParam
-local PAJAMAS = { Tops = "TopsTexTopTshirtsHRoomwear", Bottoms = "BottomsTexPantsHalfRoomwear", Cap = "CapHatNightcap", Shoes = "ShoesLowcutSlipper" }
-local COLORS = 4
+local PAJAMAS = { Tops = "TopsTexTopTshirtsHRoomwear", Bottoms = "BottomsTexPantsHalfRoomwear", Shoes = "ShoesSandalRoomborder" }
+local NO_CAP = 65534
+local COLORS = 4 -- of the shirt and the shorts
+local SANDALS = { [0] = 0, 2, 5, 0 } -- the sandals' color for each: gray, pink, blue, gray with the black shirt
 local own = game.keep("isabelleOwn", {})
 
 -- Both outfits as they are in the game, or both the pajamas. The game reads them for the announcement and events too, so this
@@ -36,8 +39,9 @@ local function dress(inPajamas)
         local row = sets:find("UniqueID", id)
         if row then
             own[id] = own[id] or { Tops = row.Tops, Bottoms = row.Bottoms, Cap = row.Cap, Shoes = row.Shoes }
+            row.Cap = if inPajamas then NO_CAP else own[id].Cap
             for part, item in PAJAMAS do
-                local one = inPajamas and items:find("Label", item .. color)
+                local one = inPajamas and items:find("Label", item .. (if part == "Shoes" then SANDALS[color] else color))
                 row[part] = if one then one.UniqueID else own[id][part]
             end
         end

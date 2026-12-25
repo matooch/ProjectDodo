@@ -18,6 +18,13 @@ Island Plus is a pack of quality-of-life changes for your island. It adds phone 
 Start a new island without Island Plus and turn it on when your first day is over: nothing of it happens before, the game
 cannot be saved on that day, and in one of our tests with the mod on the nap that ends it never stopped loading.
 
+On Linux, with a checkout of this repository that has built the game before, `tools/island_plus.sh build` does all this and
+`tools/island_plus.sh play` starts the game, a new island's first day without Island Plus. Its first lines say how.
+
+**Controllers** go by position, not by what is printed on the buttons: the right one is the game's A, the bottom one B, the top one X
+and the left one Y. So on an Xbox controller you confirm with the button marked B. The pictures in the game show the letters of
+the controller in your hands. **F1 > Controls** can change it.
+
 ## Features
 
 | Feature | What it does | Where to find it | Limits |

@@ -29,12 +29,12 @@ the controller in your hands. **F1 > Controls** can change it.
 
 | Feature | What it does | Where to find it | Limits |
 | --- | --- | --- | --- |
-| Island Setup | Asks about your island at the start: native fruit, airport colour, starter money. Opens by itself once. | The **Island Plus** app in your phone. It has a **Confirm** button and a **Close** button. | Only opens once on its own; open the app again any time. |
+| Island Setup | Asks about your island at the start: native fruit, airport colour, starter money and Miles. Opens by itself once. | The **Island Plus** app in your phone. It has a **Confirm** button and a **Close** button. | Only opens once on its own; open the app again any time. |
 | Island look | Sets your native fruit (Apple, Orange, Pear, Peach, Cherry) and the airport's colour (Blue, Yellow, Red, Green). | Choices on the Island Setup page. | One more colour value was left out: it crashed the island. |
 | A short day | A day lasts 20 minutes, 14 of them daytime. The island's time is the mod's: it is kept with the save, stands still while the game is closed, in menus, conversations and while decorating, and shops never close (Nook's Cranny does, once the twins have a home). | Nowhere; it just works. | The first day is in your own time. In an online session the day runs at its normal speed. |
 | Calendar | A year of 20 days, five in each season: at 5 AM the island goes to the next one. The four holidays stay, other events do not take place, birthdays do, and each night counts as one. | Nowhere; it just works. | Needs days of 20 minutes. At the end of the year the island goes back to 2027. |
 | Catalog | Sells every item in every colour. | The **Catalog** app in your phone. Buttons: **Colour -**, **Colour +**, **Pattern -**, **Pattern +**, **Buy**. Keys: **X** searches, **ZR** changes colour, **ZL** goes back a colour, **Y** shows more, **+** buys. | — |
-| Bank | Loans with a 10% fee, and starter bells once per island. | The **Bank** app in your phone. Buttons: **Borrow (10% fee)**, **Repay**, **Withdraw savings**, **Get starter bells**. | The loan is the mod's own; the house's loan story is untouched. |
+| Bank | Loans with a 10% fee, starter bells once per island, and starter Nook Miles once per resident. | The **Bank** app in your phone. Buttons: **Get starter Bells**, **Get starter Miles**, **Borrow (10% fee)**, **Repay**, **Withdraw savings**. | The loan is the mod's own; the house's loan story is untouched. |
 | Residents | Any villager moves in at once while fewer than ten live here, or stays as a guest who walks about by day. Their plot goes on the nearest clear ground, or a free plot is taken, and the night that builds their house is run for that house alone. | The **Residents** app in your phone. Pick a name, then **Move in**, **Be a guest**, **Send home** or **Cancel**. | Ten residents at most, and go outside first. A new house needs clear, flat ground near you. |
 | Campsite | Choose who is at the campsite, from every villager, without an amiibo. The tent goes up at once. | The **Campers** app in your phone. Pick a name, then **Yes** to invite them. | Only villagers who do not live on the island; the island needs a campsite. A change of the setting needs a restart. |
 | Homes | Edit any villager's home, inside and outside, at any time. It opens the game's own remodelling, and what you decide stands at once instead of the next morning. | The **Homes** app in your phone. Pick **Whose home?**, then change the house. | Tents cannot be changed: the house is there tomorrow. |
@@ -71,8 +71,9 @@ Press **F1**, open the **Mods** page, and pick **Island Plus**.
 | Quiet mornings | The morning announcement says nothing, except on the four holidays. | On |
 | Catalog app | A phone app that sells every item in every colour. | On |
 | Everything is free | Catalog items cost nothing. | Off |
-| Bank app | Loans and starter bells, in the phone. | On |
+| Bank app | Loans, starter bells and Miles, in the phone. | On |
 | Starter bells | Paid once per island; 0 for none. | 500,000 |
+| Starter Miles | Nook Miles, once per resident. Raise it later to get the difference; 0 for none. | 10,000 |
 | Ticket app | A phone app that buys several Nook Miles Tickets at once. | On |
 | Choose the camper | A NookPhone app to pick who comes to the campsite. A change needs a restart. | On |
 | Homes app | A phone app to edit any villager's house, inside and outside. | On |

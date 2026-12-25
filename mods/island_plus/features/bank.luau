@@ -1,4 +1,4 @@
--- The bank (brief S8): starter bells once, and loans (D9, D10), in a phone app. The ledger is the mod's own (ctx.data),
+-- The bank (brief S8): starter bells and Nook Miles once, and loans (D9, D10), in a phone app. The ledger is the mod's own (ctx.data),
 -- not the house's loan, so the house story is untouched. What is paid out goes to the wallet (up to what it holds
 -- without money bags), the rest into the savings; what is paid comes from the wallet first.
 local acnh = require("@acnh")
@@ -28,9 +28,11 @@ end
 return {
     title = "Bank",
     settings = {
-        { "bank_on", true, name = "Bank app", info = "Loans and starter Bells, in the phone" },
+        { "bank_on", true, name = "Bank app", info = "Loans, starter Bells and Miles, in the phone" },
         { "bank_starter", 500000, name = "Starter Bells", info = "Paid once per island; 0 for none", min = 0, max = 1000000,
             step = 50000 },
+        { "bank_miles", 10000, name = "Starter Miles", info = "Once per resident. Raise it later to get the difference; 0 for none",
+            min = 0, max = 1000000, step = 5000 },
     },
     setup = function(ctx)
         local function ledger()
@@ -60,6 +62,45 @@ return {
             name = "Starter money",
             info = "Bells to begin with, once (the amount is in the mod's settings)",
             apply = starter,
+        })
+
+        -- Nook Miles, for each resident once. What they had is kept, not only that they had it: with a higher setting
+        -- there is the difference to get, on an island of any age.
+        local function milesHad()
+            local data, me = ledger(), acnh.me()
+            data.miles = data.miles or {}
+            local key = me and tostring(me.index)
+            return key and data.miles[key] or 0, key
+        end
+
+        local function milesLeft()
+            return math.max(math.floor(ctx.settings.bank_miles) - milesHad(), 0)
+        end
+
+        local function starterMiles()
+            local had, key = milesHad()
+            if not on() or not key then
+                return false
+            end
+            local left = milesLeft()
+            if left == 0 then
+                return had > 0 -- done, or not yet when the setting is 0
+            end
+            local amount = acnh.me():addMiles(left)
+            if amount <= 0 then
+                screen.toast("You cannot hold more Nook Miles", 3)
+                return false
+            end
+            ledger().miles[key] = had + amount
+            screen.toast(`{money.commas(amount)} Nook Miles arrived`, 4)
+            return true
+        end
+
+        ctx.islandSetup({
+            id = "bank_miles",
+            name = "Starter Miles",
+            info = "Nook Miles to begin with (the amount is in the mod's settings). Other residents get theirs in the Bank app",
+            apply = starterMiles,
         })
 
         local function borrow(amount)
@@ -110,8 +151,21 @@ return {
                 end
                 line("Wallet", function() return acnh.me():bells() end)
                 line("Savings", function() return acnh.me():savings() end)
+                line("Nook Miles", function() return acnh.me():miles() end)
                 line("Loan to repay", function() return ledger().owed end)
                 line("Can borrow", function() return money.borrowable(ledger().owed) end)
+                -- What there is to get, first; it stays until the page is opened again, so that the cursor has a place
+                local function gift(name, isThere, get)
+                    if isThere() then
+                        column:button({
+                            text = function() return if isThere() then `Get {name}` else `Got {name}` end,
+                            enabled = isThere,
+                            onPress = get,
+                        })
+                    end
+                end
+                gift("starter Bells", function() return not ledger().starter and ctx.settings.bank_starter > 0 end, starter)
+                gift("starter Miles", function() return milesLeft() > 0 end, starterMiles)
                 column:button({ text = "Borrow (10% fee)", onPress = function()
                     ask("Borrow", money.borrowable(ledger().owed), function(amount)
                         screen.confirm({ text = `Borrow {money.commas(amount)} and repay {money.commas(amount + money.fee(amount))}?` },
@@ -134,13 +188,6 @@ return {
                         who:addSavings(-moved)
                     end)
                 end })
-                column:button({
-                    text = "Get starter Bells",
-                    visible = function()
-                        return not ledger().starter and ctx.settings.bank_starter > 0
-                    end,
-                    onPress = starter,
-                })
             end,
         })
     end,

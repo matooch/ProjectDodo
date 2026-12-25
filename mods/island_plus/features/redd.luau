@@ -5,8 +5,11 @@
 -- SaveVisitorNpc), so it cannot stand beside another visitor.
 local acnh = require("@acnh")
 local tables = require("@acnh/tables")
+local phone = require("@acnh/phone")
+local screen = require("@acnh/screen")
 local money = require("./money")
 local date = require("./gamedate")
+local buy = require("./catalog_buy")
 
 local types = acnh.types
 
@@ -17,6 +20,50 @@ local ARTWORKS = 4 -- of SaveShopGallery's six; the other two are furniture, lef
 local BOUGHT = { "FoxBuyTodayFlag", "FoxBuyArtTodayFlag" } -- of each player
 -- A slot nobody bought: its SavePlayerId is zero but this word, as a new island has it
 local NOBODY_AT, NOBODY_WORD = 0x18, 2
+local PRICE = 4980 -- of each artwork in the phone, whichever it is, fake or not
+local shown = {} -- of an artwork's name and picture, as the catalog caches theirs
+
+-- What the phone shows of an artwork: its name, and its own picture's texture or, without one, of its icon
+local function shownOf(id)
+    local one = shown[id]
+    if not one then
+        local item = acnh.item(id)
+        local name = item:picture()
+        if name == "" then
+            name = item:icon() or ""
+        end
+        one = { name = item:name(), picture = if name ~= "" then name else nil }
+        shown[id] = one
+    end
+    return one
+end
+
+-- Buying place `place` of the day's offer: as the catalog buys, and marked sold for the game's gallery as well.
+-- `sales` is ctx.data("redd")'s sales of today, which money.artBuy marks and a new day clears
+local function sell(place, id, sales)
+    local me = acnh.me()
+    if not me then
+        return
+    end
+    local player = me.index + 1 -- ctx.data keeps keys from 1, and a resident is 0 to 7
+    local allowed, why = money.artCanBuy(sales, place, player)
+    if not allowed then
+        screen.toast(if why == "bought" then "You have bought one of Redd's art today" else "That one is sold", 3)
+        return
+    end
+    local item = acnh.item(id)
+    local pockets, stored = buy.purchase(me, item, 1, PRICE)
+    if pockets + stored < 1 then
+        screen.toast(if PRICE > buy.money(me) then "Not enough bells" else "No room in your pockets or storage", 3)
+        return
+    end
+    money.artBuy(sales, place, player)
+    local land = acnh.land()
+    if land then
+        land.Shop.ShopGallery.SoldOut[place - 1] = true
+    end
+    screen.toast(`Bought {item:name()} for {money.commas(PRICE)} bells`, 3)
+end
 
 local genuine, fakes -- every piece: { id, work, fake }
 
@@ -41,6 +88,7 @@ return {
         { "redd_art", true, name = "New art every day", info = "Redd's four artworks change daily; one the museum lacks" },
         { "redd_visit", false, name = "Redd walks the island (no talking)",
             info = "Daily, beside the day's visitor. He cannot be talked to and his ship does not come" },
+        { "redd_app", true, name = "Redd in the phone", info = "Buy one of his four artworks each day" },
     },
     setup = function(ctx)
         -- The offer of a date of the game's: picked once, written each time
@@ -126,5 +174,55 @@ return {
                 acnh.setFlag("FoxPreVisitToday", 1)
             end
         end)
+
+        -- His artworks in the phone (redd_app): the day's four, one of them a day for each player, and no word of
+        -- which is a fake. The offer is read, never changed: only its sales are written here
+        phone.app({
+            name = "Redd",
+            icon = "Layout_MenuIcon_Bag", -- no fox among the game's; tools/icon.py makes one of a picture
+            color = { 178, 110, 64 },
+            page = function(column)
+                if not ctx.settings.redd_app then
+                    column:text("Redd is off in the settings.", { wrap = true, size = 30 })
+                    return
+                end
+                if not ctx.active() then
+                    column:text("Redd comes to your island on its second day.", { wrap = true, size = 30 })
+                    return
+                end
+                local data = ctx.data("redd")
+                local offer = data.offer
+                if not offer or #offer == 0 then
+                    -- No offer of today at all: either the museum has them all, or redd_art has not run today
+                    column:text(if data.date == date.today()
+                        then "Redd has no art today: the museum has them all."
+                        else "Redd has no art of his own today.", { wrap = true, size = 30 })
+                    return
+                end
+                column:text("Some may be fakes. No refunds.", { wrap = true, size = 26 })
+                local me = acnh.me()
+                local player = if me then me.index + 1 else nil -- ctx.data keeps keys from 1
+                for place, id in offer do
+                    local row = column:row({ gap = 12, align = "center" })
+                    row:image({ width = 76, height = 76, texture = function() return shownOf(id).picture end })
+                    local about = row:column({ gap = 2, grow = true })
+                    about:text(function() return shownOf(id).name end, { size = 26, room = 40, wrap = true })
+                    about:text(`${money.commas(PRICE)} bells`, { size = 22, room = 32 })
+                    -- Its word as the day goes, so a sale shows at once; then the button takes no press
+                    row:button({
+                        text = function()
+                            return if money.artSold(money.artSales(data, date.today()), place) then "Sold" else "Buy"
+                        end,
+                        size = 30,
+                        enabled = function()
+                            return money.artCanBuy(money.artSales(data, date.today()), place, player)
+                        end,
+                        onPress = function()
+                            sell(place, id, money.artSales(data, date.today()))
+                        end,
+                    })
+                end
+            end,
+        })
     end,
 }

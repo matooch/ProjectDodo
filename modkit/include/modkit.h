@@ -86,6 +86,13 @@ MK_API void mk_destroy(mk_state* s);
 // Again: what its files are now, in place of what it was. With an error in how they are written it stays as it was
 MK_API int mk_load(mk_state* s, const char* mod);
 
+// Runs `source` at once, on the game's main thread, as a mod named `as` that has no files and no game.data; what it
+// leaves there (hooks, onFrame) stays until source is null, which unloads it. The script's `...` is what the JSON object
+// `input` is, if not null. `answer` gets {"ok":true,"result":...,"printed":"..."}, of what it returns and prints, or
+// {"ok":false,"error":"...","printed":"..."}. 0: it failed
+MK_API int mk_eval(mk_state* s, const char* as, const char* source, const char* input,
+                   void (*answer)(void* user, const char* json, size_t size), void* user);
+
 // Once per frame, on a guest thread: the game's main one
 MK_API void mk_frame(mk_state* s);
 

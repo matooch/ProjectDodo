@@ -126,6 +126,9 @@ struct mk_state {
     Clock::time_point since;  // when `current`'s mod started to run
     std::deque<Load> loads;
     std::map<std::string, Load*> mods;  // as they are now
+    std::map<std::string, Load*> evals;  // mk_eval's
+    const Load* evaluating = nullptr;    // that mk_eval runs now, and what it says
+    std::string eval_error, eval_printed;
     std::map<std::string, Data> data;   // their game.data, in the registry as "modkit.data:<mod>"
     std::vector<Callback> frame;
     std::deque<Hook> hooks;
@@ -302,7 +305,9 @@ bool run(mk_state* s, lua_State* L, int args, int results, const Load& owner) {
     thread->temp_block = block, thread->temp_used = used;
     if (status == LUA_OK) return true;
 
-    report(s, owner.name, luaL_tolstring(L, -1, nullptr));
+    const char* error = luaL_tolstring(L, -1, nullptr);
+    if (s->evaluating == &owner && s->current->loading == &owner && !thread->depth) s->eval_error = error;
+    else report(s, owner.name, error);
     lua_pop(L, 2);
     if (!before && std::exchange(s->refused, false)) lua_gc(L, LUA_GCCOLLECT, 0);  // some of it may be garbage
     return false;
@@ -1213,7 +1218,11 @@ int mod_print(lua_State* L) {
         text += " " + std::string(part, size);
         lua_pop(L, 1);
     }
-    log(state(L), text);
+    mk_state* s = state(L);
+    constexpr size_t kMostPrinted = 1 << 16;
+    if (s->evaluating == caller(L) && s->eval_printed.size() < kMostPrinted)
+        s->eval_printed += text.substr(std::min(caller(L)->name.size() + 3, text.size())) + "\n";
+    log(s, text);
     return 0;
 }
 
@@ -1548,6 +1557,8 @@ bool load_chunk(lua_State* T, const std::string& name, const std::string& source
     return luau_load(T, ("=" + name).c_str(), code.data(), code.size(), 0) == 0;
 }
 
+constexpr size_t kAfterLibraries = 1 << 20;  // the order of what is no library
+
 Load* new_load(lua_State* L, const std::string& name, size_t order) {
     mk_state* s = state(L);
     lua_newtable(L);
@@ -1710,6 +1721,50 @@ void mk_destroy(mk_state* s) {
     delete s;
 }
 
+int mk_eval(mk_state* s, const char* as, const char* source, const char* input, void (*answer)(void*, const char*, size_t),
+            void* user) {
+    lua_State* L = enter(s);
+    Load*& load = s->evals[as];
+    if (!source) {
+        if (load) unload(s, L, *load);
+        load = nullptr;
+        leave(s);
+        return 1;
+    }
+    if (!load) load = new_load(L, as, kAfterLibraries + s->loads.size());
+    lua_State* T = new_thread(L, load, "");
+    const int thread = lua_ref(L, -1);
+    lua_pop(L, 1);
+
+    s->evaluating = load;
+    s->eval_error.clear(), s->eval_printed.clear();
+    bool good = load_chunk(T, as, source);
+    if (!good) s->eval_error = lua_tostring(T, -1);
+    else if (input && !decode(T, input)) good = false, s->eval_error = "the input is no JSON object";
+
+    Load* const loading = std::exchange(s->current->loading, load);
+    good = good && run(s, T, input ? 1 : 0, 1, *load);
+    s->current->loading = loading;
+    s->evaluating = nullptr;
+
+    std::string result;
+    if (good && lua_isnil(T, -1)) {
+        result = "null";
+    } else if (std::string error; good && !encode(T, result, 0, error)) {
+        good = false;
+        s->eval_error = "it ran, but what it returned has " + error;
+    }
+    std::string json = good ? "{\"ok\":true,\"result\":" + result : "{\"ok\":false,\"error\":";
+    if (!good) json_string(json, s->eval_error.data(), s->eval_error.size());
+    json += ",\"printed\":";
+    json_string(json, s->eval_printed.data(), s->eval_printed.size());
+    json += "}";
+    lua_unref(L, thread);
+    leave(s);
+    answer(user, json.data(), json.size());
+    return good;
+}
+
 int mk_load(mk_state* s, const char* mod) {
     lua_State* L = enter(s);
     const auto done = [&](int result) {
@@ -1722,7 +1777,6 @@ int mk_load(mk_state* s, const char* mod) {
         return done(0);
     }
 
-    constexpr size_t kAfterLibraries = 1 << 20;
     Load*& load = s->mods[mod];
     size_t order = kAfterLibraries + s->loads.size();
     if (load) {

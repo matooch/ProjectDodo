@@ -22,6 +22,7 @@
 
 #include <nx/runtime.h>
 
+#include "agent_link.h"
 #include "config.h"
 #include "game_clock.h"
 #include "platform.h"
@@ -314,7 +315,7 @@ void mods_load(const char* version, uint64_t base, const mk_lib* libs, size_t li
         const bool good = !name.empty() && name.find("..") == name.npos;
         if (good && std::filesystem::exists(std::filesystem::u8path(g_dir + "/" + name + "/main.luau"), ec)) g_names.push_back(name);
     }
-    if (g_names.empty()) return;
+    if (g_names.empty() && !config_get_bool("agent.link", false)) return;
 
     mk_host host{};
     host.version = version;
@@ -336,6 +337,7 @@ void mods_load(const char* version, uint64_t base, const mk_lib* libs, size_t li
     g_mods = mk_create(&host);
     for (const std::string& name : g_names) load_mod(name);
     std::thread(watch_files).detach();
+    agent_link_start();
 }
 
 void add_frame_callback(FrameFn fn) { g_frame_callbacks.push_back(fn); }
@@ -348,9 +350,17 @@ void mods_frame() {
 
     for (FrameFn fn : g_frame_callbacks) fn(current_cpu());
     if (!g_mods) return;
+    rethrow();  // a guest longjmp out of mods_eval
     reload_changed();
     mk_frame(g_mods);
     rethrow();
+}
+
+std::string mods_eval(const char* source, const char* input) {
+    std::string answer;
+    mk_eval(g_mods, "agent", source, input,
+            [](void* user, const char* json, size_t size) { static_cast<std::string*>(user)->assign(json, size); }, &answer);
+    return answer;
 }
 
 void mods_save() {

@@ -135,15 +135,19 @@ local LETTERS = { ListTomorrowNpc = 30, ListTomorrowSystem = 24, ListInScene = 8
 
 -- The last day of the island was so long ago for the game; with its dates moved along, it is yesterday, and what was
 -- before keeps its distance. Turned back to the first year, everything the island remembers goes with it.
-local function moveDates(last, by)
-    local land = acnh.land()
-    local isBack = by < 0
-    local function move(date)
+local function mover(last, by)
+    return function(date)
         local day = midnight(date)
-        if day and (day <= last or isBack) then
+        if day and (day <= last or by < 0) then
             setDate(date, math.max(day + by, at(2000, 1, 1)))
         end
     end
+end
+
+local function moveIsland(last, by)
+    local land = acnh.land()
+    local isBack = by < 0
+    local move = mover(last, by)
 
     local villagers = land.Npc.NpcVillager
     local function moveOf(list, count)
@@ -187,7 +191,18 @@ local function moveDates(last, by)
         move(villagers.Quest.Sick.CureDate)
     end
 
-    for _, player in acnh.players() do
+end
+
+-- The players' saves load after the island's first day change, and the game counts then how long they were away
+local waiting -- { last, by }
+local tooMany -- days that were counted and not played
+
+local function movePlayers(last, by)
+    local players = acnh.players()
+    waiting = if #players == 0 then { last, by } else nil
+    local isBack = by < 0
+    local move = mover(last, by)
+    for _, player in players do
         move(player.save.LastPlayDate)
         if isBack then
             move(player.save.BirthdayLiveDate)
@@ -217,6 +232,11 @@ local function moveDates(last, by)
     end
 end
 
+local function moveDates(last, by)
+    moveIsland(last, by)
+    movePlayers(last, by)
+end
+
 -- The last day the island began, nil before a save loads
 local function lastDay()
     local land = acnh.land()
@@ -244,15 +264,24 @@ function calendar.setup(ctx)
     local checked -- the hour looked at last
     -- An earlier date to go to, from the last year to the first or because the player chose it. The game begins no day
     -- that is before its last one: it begins the one after it, and once the island is gone from the screen the date turns
-    local turnTo
+    local turnTo, indoors
     types.GameClock.update:replace(function(original, self)
         original(self)
-        if turnTo and not acnh.player() then
+        if waiting then
+            tooMany = waiting[2] // DAY
+            movePlayers(waiting[1], waiting[2])
+        end
+        -- Out of a building the island is gone from the screen before the game has seen that a day is over
+        local stage = if turnTo and not acnh.player() then acnh.stage() else nil
+        if stage == "MainField" and not indoors or stage == "GrowUp" then
             data.day = turnTo
             turnTo = nil
             turnBack(data.day)
             clock.goTo(data.day + NEW_DAY)
+            local locked = self.locked
+            self.locked = false
             original(self)
+            self.locked = locked
         end
         local now = self.now
         local hour = now.day * 24 + now.hour
@@ -269,6 +298,7 @@ function calendar.setup(ctx)
             data.day = firstFrom(day, playedDays(ctx.settings.calendar_birthdays))
             if last and data.day <= last and acnh.player() then
                 turnTo = data.day
+                indoors = acnh.stage() ~= "MainField"
                 data.day = last + DAY
                 clock.goTo(data.day + NEW_DAY)
                 original(self)
@@ -324,6 +354,14 @@ function calendar.setup(ctx)
     local birthdays = false
     game.onFrame(function()
         started = true
+        if tooMany and acnh.player() then
+            local me = acnh.me()
+            local away = me:flag("PastDaysFromLastPlay")
+            if tooMany > 0 and away > tooMany then
+                me:setFlag("PastDaysFromLastPlay", away - tooMany)
+            end
+            tooMany = nil
+        end
         local on = isOn() and ctx.settings.calendar_birthdays and acnh.player() ~= nil
         if birthdays ~= on and setBirthdays(on) then
             birthdays = on

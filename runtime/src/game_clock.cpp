@@ -23,6 +23,9 @@ std::atomic<int> g_speed{1};  // game.clock_speed, with a custom time only: that
 // game.clock_speed = "curve": a day in 20 minutes, 14 of them daytime (day_curve.h). It is a stopped clock whose moment
 // the ticker moves, so it too stays put while the game is closed.
 constexpr int kCurve = -1;
+int speed_of(const std::string& text) {
+    return text == "curve" ? kCurve : std::clamp(text.empty() ? 1 : std::atoi(text.c_str()), 0, 60);
+}
 bool holds_moment(int speed) { return speed <= 0; }  // stopped or kCurve: the time is g_frozen, not an offset
 // Changes of the offset: the ticker's, the player's new date and a reload of the setting, one at a time (else a tick
 // could write an old offset over the date just chosen). g_dirty: time gained that config.ini doesn't have yet.
@@ -32,10 +35,13 @@ bool g_dirty = false;
 // it stays put through a suspend, a closed game or a restart; the offset is worked out from it at each tick.
 std::atomic<int64_t> g_frozen{0};
 double g_part = 0;  // kCurve, under g_mu: the part of a second past g_frozen
+// Under g_mu: a mod steers the clock (game_clock_steer). The settings then neither change it nor get its time: they are
+// what it goes back to.
+bool g_steered = false;
 
 // Under g_mu: the offset (and a stopped clock's moment) into config.ini (written by config_save, outside the lock).
 bool note_offset() {
-    if (!g_dirty) return false;
+    if (!g_dirty || g_steered) return false;
     config_set("game.time_travel_offset", std::to_string(g_offset.load(std::memory_order_relaxed)));
     if (holds_moment(g_speed.load(std::memory_order_relaxed)))
         config_set("game.clock_frozen_at", std::to_string(g_frozen.load()));
@@ -116,6 +122,11 @@ void speed_ticker() {
         if (save) config_save();
     }
 }
+
+void start_ticker(int speed) {
+    static std::once_flag started;
+    if (speed != 1) std::call_once(started, [] { std::thread(speed_ticker).detach(); });
+}
 }  // namespace
 
 void game_clock_save() {
@@ -132,11 +143,11 @@ void game_clock_set_offset(int64_t offset) {
         std::lock_guard lk(g_mu);
         g_offset.store(offset, std::memory_order_relaxed);
         g_dirty = false;
-        config_set("game.time_travel_offset", std::to_string(offset));
+        if (!g_steered) config_set("game.time_travel_offset", std::to_string(offset));
         if (holds_moment(g_speed.load(std::memory_order_relaxed))) {  // at the new date
             g_frozen.store(game_clock_real_unix_seconds() + offset);
             g_part = 0;
-            config_set("game.clock_frozen_at", std::to_string(g_frozen.load()));
+            if (!g_steered) config_set("game.clock_frozen_at", std::to_string(g_frozen.load()));
         }
         nx_time_refresh_shared_clocks();
     }
@@ -158,6 +169,7 @@ void game_clock_apply_config() {
     // NX_TIME_OFFSET set before the game (a script, a benchmark) wins over the setting.
     static const char* const s_override = config_env_override("NX_TIME_OFFSET");
     std::lock_guard lk(g_mu);
+    if (g_steered) return;
     // leaving (or reloading) a stop: from the stopped moment exactly
     if (holds_moment(g_speed.load(std::memory_order_relaxed))) {
         g_offset.store(g_frozen.load() - game_clock_real_unix_seconds(), std::memory_order_relaxed);
@@ -170,8 +182,7 @@ void game_clock_apply_config() {
         offset = std::strtoll(s_override, nullptr, 10);
     } else if (!config_get_bool("game.time_travel_enabled", true)) {
         offset = config_get_int64("game.time_travel_offset", 0);
-        speed = config_get("game.clock_speed") == "curve" ? kCurve
-                                                          : std::clamp(config_get_int("game.clock_speed", 1), 0, 60);
+        speed = speed_of(config_get("game.clock_speed"));
     }
     if (holds_moment(speed)) {  // at the moment kept from before (a restart), else where the island is now
         const std::string at = config_get("game.clock_frozen_at");
@@ -184,11 +195,43 @@ void game_clock_apply_config() {
     }
     g_offset.store(offset, std::memory_order_relaxed);
     g_speed.store(speed, std::memory_order_release);  // after g_frozen: a reader that sees 0 sees the moment
-    if (speed != 1) {
-        static std::once_flag started;
-        std::call_once(started, [] { std::thread(speed_ticker).detach(); });
-    }
+    start_ticker(speed);
     nx_time_refresh_shared_clocks();
+}
+
+void game_clock_steer(const char* speed, const int64_t* moment) {
+    bool save = false;
+    {
+        std::lock_guard lk(g_mu);
+        if (!g_steered) save = note_offset();  // the player's own clock: up to here
+        const int64_t real = game_clock_real_unix_seconds();
+        const int before = g_speed.load(std::memory_order_relaxed);
+        const int now = speed ? speed_of(speed) : before;
+        const int64_t at = moment ? *moment
+                           : holds_moment(before) ? g_frozen.load(std::memory_order_relaxed)
+                                                  : real + g_offset.load(std::memory_order_relaxed);
+        if (moment || !holds_moment(before)) g_part = 0;
+        g_steered = true;
+        g_frozen.store(at, std::memory_order_relaxed);
+        g_offset.store(at - real, std::memory_order_relaxed);
+        g_speed.store(now, std::memory_order_release);
+        start_ticker(now);
+        nx_time_refresh_shared_clocks();
+    }
+    if (save) config_save();
+}
+
+void game_clock_release() {
+    {
+        std::lock_guard lk(g_mu);
+        if (!g_steered) return;
+        g_steered = false;
+        g_dirty = false;
+        g_part = 0;
+        g_speed.store(1, std::memory_order_release);  // nothing of the mod's is kept
+        g_offset.store(0, std::memory_order_relaxed);
+    }
+    game_clock_apply_config();
 }
 
 }  // namespace nx

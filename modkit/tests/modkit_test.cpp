@@ -85,7 +85,7 @@ int main() {
         assert(not pcall(function() string.x = 1 end), "globals are writable")
         assert(not pcall(function() mem.read = nil end), "the API is writable")
 
-        assert(game.api == 2)
+        assert(game.api == 3)
         assert(require("@test/outer") == 2, "a library can require one with a _")
         assert(not pcall(require, "@test/_inner"), "a mod can require a library with a _")
         local b = game.base
@@ -308,6 +308,11 @@ int main() {
             end
         end)
     )lua");
+    write_file("clock/main.luau", R"lua(
+        assert(game.clock() == 100 and game.clock("curve") == 100 and game.clock(0, 200.7) == 200)
+        assert(game.clock(nil, 300) == 300 and game.clock(false) == 300)
+        assert(not pcall(game.clock, "fast") and not pcall(game.clock, 61) and not pcall(game.clock, 1.5) and not pcall(game.clock, 1, 0 / 0))
+    )lua");
     write_file("good/loop.luau", "return require('./loop')");
     write_file("syntax/main.luau", "local = 1");
     write_file("slow/main.luau", "while true do pcall(function() while true do end end) end");
@@ -374,6 +379,12 @@ int main() {
         return int(key != std::string("good.quick"));
     };
     host.save_setting = [](void*, const char* key, const char* text) { saved += std::string(key) + "=" + text + " "; };
+    static std::string clocked;
+    host.clock = [](void*, const char* speed, const int64_t* time) {
+        static int64_t now = 100;
+        clocked += speed ? std::string(speed) + " " : "- ";
+        return time ? now = *time : now;
+    };
     host.timeout_ms = 100;
     host.libs = kModkitLibs;
     host.lib_count = sizeof kModkitLibs / sizeof *kModkitLibs;
@@ -386,6 +397,7 @@ int main() {
     CHECK(!mk_load(s, "syntax") && !mk_load(s, "missing"));
     CHECK(!mk_load(s, "slow") && g_log.find("ran for too long") != g_log.npos);
     CHECK(mk_load(s, "second"));
+    CHECK(mk_load(s, "clock") && clocked == "- curve 0 -  ");
     CHECK(g_hooked.size() == 6);  // a callback, and two mods on one function share its slot
 
     auto hook = [&](int slot, uint64_t v, uint64_t* out) {

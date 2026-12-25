@@ -17,6 +17,7 @@ declare game: {
     isLoaded: (f: (...any) -> ...any) -> boolean,
     run: (f: (...any) -> ...any, ...any) -> ...any,
     scope: () -> Scope,
+    clock: (speed: (number | string | boolean)?, time: number?) -> number?,
     settings: (list: { Setting }) -> { [string]: any },
     data: { [any]: any },
     call: (address: Pointer, signature: string, ...any) -> any,

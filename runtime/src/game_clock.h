@@ -17,6 +17,12 @@ void game_clock_set_offset(int64_t offset);
 // The time a faster clock gained, into config.ini: when the game is closed or sent to the background.
 void game_clock_save();
 
+// A mod steers the clock (modkit's game.clock): at a speed as game.clock_speed is written (null: as it runs), from a
+// moment (unix seconds; null: where it is). The settings are not touched: a date chosen in them moves the island, and
+// game_clock_release goes back to them. It lasts until the game closes.
+void game_clock_steer(const char* speed, const int64_t* moment);
+void game_clock_release();
+
 // svc_time.cpp: rewrites the system clocks in time:u's shared memory (once the game has mapped it).
 void nx_time_refresh_shared_clocks();
 

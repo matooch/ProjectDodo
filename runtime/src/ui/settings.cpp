@@ -721,7 +721,7 @@ void page_game() {
             ImGui::SameLine(0, gap);
             changed |= int_dropdown("month", s_month, 1, 12, "%02d", part);
             ImGui::SameLine(0, gap);
-            changed |= int_dropdown("year", s_year, 2000, 2060, "%d", part);
+            changed |= int_dropdown("year", s_year, 2000, 2099, "%d", part);
             if (changed) {
                 s_day = std::min(s_day, days_in_month(s_year, s_month));  // 31 March -> February: its last day
                 store_custom_game_time(s_year, s_month, s_day, s_hour, s_minute);

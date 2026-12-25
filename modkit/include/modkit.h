@@ -16,7 +16,7 @@
 
 // game.api: the version of what mods can use, modkit's and the game's libraries (modkit/games). It goes up when one of
 // them changes in a way a mod could notice
-#define MODKIT_API 2
+#define MODKIT_API 3
 
 #ifdef __cplusplus
 extern "C" {
@@ -72,6 +72,11 @@ typedef struct mk_host {
     // load: its size, and up to `size` of it into `text`; 0: none
     size_t (*load_data)(void* ctx, const char* mod, char* text, size_t size);
     void (*save_data)(void* ctx, const char* mod, const char* text, size_t size);
+
+    // The console's clock, which the game reads its date from; may be null. Returns its date, in seconds as if it were
+    // UTC. speed: null: as it is; "1" real time, "2" to "60" faster, "0" stopped, "curve" a day in 20 minutes; "" gives it back
+    // to the player's settings. time: null: as it is, else the date it goes to
+    int64_t (*clock)(void* ctx, const char* speed, const int64_t* time);
 } mk_host;
 
 MK_API mk_state* mk_create(const mk_host* host);  // copies *host, not what it points to

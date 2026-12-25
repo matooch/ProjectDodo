@@ -4,6 +4,7 @@ local acnh = require("@acnh")
 local ui = require("@acnh/ui")
 local screen = require("@acnh/screen")
 local tables = require("@acnh/tables")
+local personal = require("./personal")
 
 local EMPTY = 0xfffe
 local COOKING = 2311512054 -- RecipeDataType of the kitchen's recipes, which are not offered
@@ -229,8 +230,10 @@ local function craft(me, recipe)
         return false, "There is no more room."
     end
     local known = me.other.CraftingRecipeCollect
-    known.RecipeMadeBit[recipe.id] = true
-    known.RecipeNewBit[recipe.id] = false
+    personal.write(me.index, known._address, 0x1400, function()
+        known.RecipeMadeBit[recipe.id] = true
+        known.RecipeNewBit[recipe.id] = false
+    end)
     -- what the game counts for the Nook Miles of a craft
     types.CraftUtil.count(me.index, "DIYItem", 1)
     if recipe.furniture then

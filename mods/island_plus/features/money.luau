@@ -3,6 +3,21 @@
 -- rand(a, b) is an integer from a to b, as math.random.
 local money = {}
 
+-- ---- figures: bells as the phone writes them, for the bank and the turnip market ----------------------------------
+
+-- `n` rounded down with a comma every three figures from the right: 12345 as "12,345", -1234 as "-1,234"
+function money.commas(n)
+    local sign, text = if n < 0 then "-" else "", tostring(math.abs(math.floor(n)))
+    local groups = {}
+    while #text > 3 do
+        local cut = #text - 3
+        table.insert(groups, 1, text:sub(cut + 1))
+        text = text:sub(1, cut)
+    end
+    table.insert(groups, 1, text)
+    return sign .. table.concat(groups, ",")
+end
+
 -- ---- loans (D10): up to 5,000,000 borrowed, a flat 10% fee, repaid any time -------------------------------------
 
 money.MAX_PRINCIPAL = 5000000

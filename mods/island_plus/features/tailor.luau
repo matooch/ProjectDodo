@@ -8,9 +8,9 @@ local KINDS = 10 -- of clothes worn at once: the game's list of what a fitting b
 
 local types = acnh.define({
     ShopBuyTailorSeq = {
-        methods = {
+        functions = {
             -- what is tried on and would be bought, into a sead list of items (buyList below)
-            listBought = "0x311ca40 void(ptr list, bool wears)",
+            listBought = "0x311ca40 void(ptr seq, ptr list, bool wears)",
         },
     },
     Wallet = {
@@ -53,7 +53,7 @@ end
 
 local function triedOn(sequence)
     local list, pointers = buyList()
-    sequence:listBought(list, false)
+    types.ShopBuyTailorSeq.listBought(sequence._address, list, false)
     local found = {}
     for i = 0, mem.read("s32", list) - 1 do
         local item = types.SaveItemName(mem.read("u64", pointers + i * 8))
@@ -141,7 +141,7 @@ local function build(root)
     local ink = { 110, 90, 60 }
     panel:text("Basket", { size = 56, y = 370, color = ink })
     panel:text(function()
-        return `{#basket} things, {total()} Bells`
+        return `{#basket} {if #basket == 1 then "thing" else "things"}, {total()} Bells`
     end, { size = 40, y = 290, color = ink, room = 64 })
     if #basket == 0 then
         panel:text("Nothing in it yet.", { size = 40, color = ink })
@@ -177,7 +177,7 @@ end
 return {
     title = "Able Sisters",
     settings = {
-        { "tailor_basket", true, name = "Basket", info = "Minus in the fitting room adds; Plus, then leave, to pay" },
+        { "tailor_basket", true, name = "Basket", info = "Minus in the fitting room adds; X, then Cancel, to pay" },
     },
     setup = function(ctx)
         local function on()
@@ -199,8 +199,9 @@ return {
                     add(sequence)
                 end
             end)
-            page:key("plus", function()
-                return if on() then "Basket, then Back" else ""
+            -- not Plus: that buys
+            page:key("x", function()
+                return if on() then "Basket, after Cancel" else ""
             end, function()
                 if on() then
                     asked = os.clock()

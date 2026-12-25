@@ -7,6 +7,13 @@ local function rand(a, b)
     return a + seed % (b - a + 1)
 end
 
+-- commas: the bells of the bank and the turnip market, written as the phone shows them
+assert(money.commas(0) == "0" and money.commas(999) == "999")
+assert(money.commas(1000) == "1,000" and money.commas(99999) == "99,999")
+assert(money.commas(5000000) == "5,000,000")
+assert(money.commas(-1234) == "-1,234")
+assert(money.commas(12.7) == "12")
+
 -- loans
 assert(money.fee(0) == 0 and money.fee(1) == 1 and money.fee(1000) == 100)
 assert(money.borrowable(0) == 5000000)

@@ -331,8 +331,12 @@ return {
                 local owner = OWNERS[i]
                 if special.find(owner.slot) then
                     asking = true
-                    screen.confirm({ text = `No house is left for your tent. Take {owner.whose} away, with everything in it?` }, function(yes)
-                        if yes then
+                    -- keeping it is the first answer: a press too many takes nothing away
+                    screen.choose({
+                        text = `No house is left for your tent. {owner.whose} could make room: it goes, with everything in it.`,
+                        choices = { "Keep the home", "Take it away" },
+                    }, function(answer)
+                        if answer == 2 then
                             asking = false
                             wanted = function()
                                 return if special.remove(owner.slot) then `{owner.whose} made room for your tent.` else nil

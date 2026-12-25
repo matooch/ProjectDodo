@@ -141,7 +141,7 @@ function money.artOffer(missing, genuine, fakes, previous, count, rand)
 end
 
 -- The phone's Redd app: one artwork a day for each player. `data` is ctx.data("redd"), where the offer also lives;
--- `sold` is keyed by the offer's place (1 to 4, so ctx.data can keep it) and `bought` lists the players who bought.
+-- `sold` is by the offer's place and `bought` by the player, both as text: game.data keeps no list with gaps.
 -- The offer's own date and offer are left as they are: only `sales`, and a new day clears them.
 function money.artSales(data, today)
     local sales = data.sales
@@ -153,7 +153,7 @@ function money.artSales(data, today)
 end
 
 function money.artSold(sales, place)
-    return sales.sold[place] == true
+    return sales.sold[tostring(place)] == true
 end
 
 -- May `player` (a resident number, or nil for no one) buy place `place` today: no, and why not
@@ -164,7 +164,7 @@ function money.artCanBuy(sales, place, player)
     if money.artSold(sales, place) then
         return false, "sold"
     end
-    if player ~= nil and sales.bought[player] then
+    if player ~= nil and sales.bought[tostring(player)] then
         return false, "bought"
     end
     return true
@@ -175,9 +175,9 @@ function money.artBuy(sales, place, player)
     if not money.artCanBuy(sales, place, player) then
         return false
     end
-    sales.sold[place] = true
+    sales.sold[tostring(place)] = true
     if player ~= nil then
-        sales.bought[player] = true
+        sales.bought[tostring(player)] = true
     end
     return true
 end

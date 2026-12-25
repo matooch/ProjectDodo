@@ -105,12 +105,11 @@ ok, why = money.artCanBuy(sales, 3, 1)
 assert(ok, why) -- another player may
 assert(not money.artBuy(sales, 2, 1), "bought a sold piece")
 assert(not money.artCanBuy(sales, 3.5, 1))
--- ctx.data keeps no key but strings and 1..n, so what the app saves must be keyed that way
-for key, value in sales.sold do
-    assert(type(key) == "number" and key >= 1 and key <= 4 and value == true, "a key ctx.data cannot keep")
-end
-for key in sales.bought do
-    assert(type(key) == "number" and key >= 0 and key <= 7, "a key ctx.data cannot keep")
+-- game.data keeps string keys, or 1 to n without gaps: a gap would lose all the mod keeps
+for _, list in { sales.sold, sales.bought } do
+    for key in list do
+        assert(type(key) == "string", "a key game.data cannot keep")
+    end
 end
 sales = money.artSales(data, "day 2")
 assert(money.artSales(data, "day 2") == sales)

@@ -10,6 +10,7 @@ local screen = require("@acnh/screen")
 local money = require("./money")
 local date = require("./gamedate")
 local buy = require("./catalog_buy")
+local land_write = require("./land_write")
 
 local types = acnh.types
 
@@ -45,7 +46,7 @@ local function sell(place, id, sales)
     if not me then
         return
     end
-    local player = me.index + 1 -- ctx.data keeps keys from 1, and a resident is 0 to 7
+    local player = me.index
     local allowed, why = money.artCanBuy(sales, place, player)
     if not allowed then
         screen.toast(if why == "bought" then "You have bought one of Redd's art today" else "That one is sold", 3)
@@ -60,7 +61,9 @@ local function sell(place, id, sales)
     money.artBuy(sales, place, player)
     local land = acnh.land()
     if land then
-        land.Shop.ShopGallery.SoldOut[place - 1] = true
+        local gallery = land.Shop.ShopGallery
+        gallery.SoldOut[place - 1] = true
+        land_write.changed(gallery._address, types.SaveShopGallery.size) -- or the next save undoes it
     end
     screen.toast(`Bought {item:name()} for {money.commas(PRICE)} bells`, 3)
 end
@@ -201,13 +204,13 @@ return {
                 end
                 column:text("Some may be fakes. No refunds.", { wrap = true, size = 26 })
                 local me = acnh.me()
-                local player = if me then me.index + 1 else nil -- ctx.data keeps keys from 1
+                local player = if me then me.index else nil
                 for place, id in offer do
                     local row = column:row({ gap = 12, align = "center" })
                     row:image({ width = 76, height = 76, texture = function() return shownOf(id).picture end })
                     local about = row:column({ gap = 2, grow = true })
                     about:text(function() return shownOf(id).name end, { size = 26, room = 40, wrap = true })
-                    about:text(`${money.commas(PRICE)} bells`, { size = 22, room = 32 })
+                    about:text(`{money.commas(PRICE)} bells`, { size = 22, room = 32 })
                     -- Its word as the day goes, so a sale shows at once; then the button takes no press
                     row:button({
                         text = function()

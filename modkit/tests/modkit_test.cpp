@@ -632,6 +632,7 @@ int main() {
             assert(d.list[1] == 1 and d.list[2] == "a" and d.list[3] == true and d.nested.x == 1.5 and d.text == "é")
             assert(d.gone == nil and d.pair == "\u{1F600}")
             d.count, d.new, d.empty, d["a\0b"] = 3, "é\n\"", {}, 1
+            assert(game.data.count == 3) -- by its full name too: not what it was as the script loaded
         else
             assert(d.count == 3 and d.new == "é\n\"" and d["a\0b"] == 1)
             d.reloaded = true

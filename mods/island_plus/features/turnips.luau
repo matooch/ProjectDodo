@@ -175,7 +175,7 @@ return {
                 column:button({ text = "Sell all", onPress = function()
                     if on() then
                         screen.confirm({ text = `Sell {held()} turnips at {sellPrice()} each?` }, function(yes)
-                            if yes then
+                            if yes and on() then
                                 sellAll()
                             end
                         end)

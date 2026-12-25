@@ -24,6 +24,7 @@ local BOUGHT_COUNTER = 0x5621738
 
 local basket = {} -- { item = its 8 bytes, name, icon, price }, until bought or taken out; not saved
 local mine
+local on -- whether the basket may do anything now; set in setup
 -- When the basket was asked for. It opens over the game once the player is out of the fitting room: a screen over a
 -- page like this one can get no buttons (the workbench's list of recipes, crafting.luau)
 local asked
@@ -92,10 +93,10 @@ local function add(sequence)
 end
 
 local function buy()
-    local me = acnh.me()
-    if #basket == 0 then
+    if #basket == 0 or not on() then
         return
     end
+    local me = acnh.me()
     local sum, count = total(), #basket
     if me:bells() < sum then
         screen.toast(`{sum - me:bells()} more Bells needed.`, 4)
@@ -128,7 +129,7 @@ local function openWhenFree()
     if not asked or mine.isOpen then
         return
     end
-    if os.clock() - asked > WAIT then
+    if os.clock() - asked > WAIT or not on() then
         asked = nil
         return
     end
@@ -180,7 +181,7 @@ return {
         { "tailor_basket", true, name = "Basket", info = "Minus in the fitting room adds; X, then Cancel, to pay" },
     },
     setup = function(ctx)
-        local function on()
+        function on()
             return ctx.settings.tailor_basket and ctx.active()
         end
         mine = screen.new({

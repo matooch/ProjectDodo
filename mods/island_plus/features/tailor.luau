@@ -180,16 +180,6 @@ return {
         { "tailor_basket", true, name = "Basket", info = "Minus in the fitting room adds; X, then Cancel, to pay" },
     },
     setup = function(ctx)
-        -- TEST (remove)
-        local once = 0
-        game.onFrame(function()
-            if once > 60 or not acnh.player() then
-                return
-            end
-            once += 1
-            if once ~= 60 then return end
-            acnh.player().body.position = vector.create(862, 0, 962)
-        end)
         local function on()
             return ctx.settings.tailor_basket and ctx.active()
         end

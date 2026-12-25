@@ -5,6 +5,9 @@ local acnh = require("@acnh")
 local phone = require("@acnh/phone")
 local screen = require("@acnh/screen")
 local money = require("./money")
+local date = require("./gamedate")
+
+local dateOf, today = date.of, date.today
 
 local types = acnh.types
 
@@ -12,15 +15,7 @@ local types = acnh.types
 local FIRST_BUNCH, BUNCH, BUNCHES = 2632, 10, 10
 local SPOIL = 0x2d -- in DayChange: set when a new week began, and only the turnips' rot reads it
 local EMPTY = 0xfffe
-
-local function commas(n)
-    local text = tostring(math.floor(n))
-    local done
-    repeat
-        text, done = string.gsub(text, "^(-?%d+)(%d%d%d)", "%1,%2")
-    until done == 0
-    return text
-end
+local WALLET, SAVINGS_MAX = 99999, 999999999
 
 local function turnipsIn(item)
     local bunches = item.UniqueID - FIRST_BUNCH + 1
@@ -53,26 +48,35 @@ return {
             end
         end
 
-        -- Today's prices, rolled once a day of the island
-        local function today()
-            if not on() then
-                return
-            end
-            local data, day = prices(), game.data.day or 1
-            if data.day ~= day or not data.buy then
-                data.day = day
+        -- The prices of a date of the game's (year * 10000 + month * 100 + day), rolled once, and written
+        local function pricesOf(date)
+            local data = prices()
+            if data.date ~= date or not data.buy then
+                data.date = date
                 data.buy, data.am, data.pm = money.turnipDay(math.random)
-                print(`island_plus: turnips of day {day}: buy {data.buy}, sell {data.am} and {data.pm}`)
+                print(`island_plus: turnips of {date}: buy {data.buy}, sell {data.am} and {data.pm}`)
             end
             write()
         end
 
-        ctx.onNewDay(today)
-        ctx.onFirstActive(today)
-
+        -- A plain write into the land while the island runs is undone by the next save: what counts is written as the
+        -- island loads, also for the same day again. Before the day change, and after it, which may roll its own
         types.DayChange.apply:before(function(change)
             if on() then
                 mem.write("u8", change._address + SPOIL, 0)
+                pricesOf(dateOf(change.today))
+            end
+        end)
+        types.DayChange.apply:after(function()
+            if on() then
+                write()
+            end
+        end)
+
+        -- Turned on while the island runs: written now, and again at the next load
+        ctx.onFirstActive(function()
+            if on() then
+                pricesOf(today())
             end
         end)
 
@@ -111,36 +115,47 @@ return {
             local first, second = money.split(bought * data.buy, me:bells(), me:savings())
             me:addBells(-first)
             me:addSavings(-second)
-            screen.toast(`{bought} turnips for {commas(bought * data.buy)} bells`, 3)
+            screen.toast(`{bought} turnips for {money.commas(bought * data.buy)} bells`, 3)
         end
 
         local function sellAll()
-            local me, price, count = acnh.me(), sellPrice(), 0
+            local me, price, count, slots = acnh.me(), sellPrice(), 0, {}
             for _, item in me:pockets() do
                 local here = turnipsIn(item)
                 if here > 0 then
-                    mem.write("u64", item._address, EMPTY)
+                    table.insert(slots, item)
                     count += here
                 end
             end
-            if count > 0 then
-                local total = count * price
-                -- the wallet as far as it goes without money bags, the rest into the savings
-                local inWallet = me:addBells(math.max(math.min(total, 99999 - me:bells()), 0))
-                me:addSavings(total - inWallet)
-                screen.toast(`{count} turnips sold for {commas(total)} bells`, 3)
+            if count == 0 then
+                return
             end
+            local total = count * price
+            -- the wallet as far as it goes without money bags, the rest into the savings
+            local first = math.max(math.min(total, WALLET - me:bells()), 0)
+            if total - first > SAVINGS_MAX - me:savings() then
+                screen.toast("Not sold: the savings have no room for the money", 3)
+                return
+            end
+            for _, item in slots do
+                mem.write("u64", item._address, EMPTY)
+            end
+            me:addSavings(total - me:addBells(first))
+            screen.toast(`{count} turnips sold for {money.commas(total)} bells`, 3)
         end
 
         phone.app({
             name = "Turnips",
+            icon = "Layout_MenuIcon_Kabu",
             color = { 190, 110, 150 },
             page = function(column)
                 if not on() then
                     column:text("The turnip market opens on your island's second day.", { wrap = true, size = 30 })
                     return
                 end
-                today() -- a day the mod did not see begin, and the save may hold the game's prices
+                if not prices().buy then
+                    pricesOf(today())
+                end
                 local function line(text)
                     column:text(text, { size = 30, room = 48 })
                 end
@@ -149,7 +164,7 @@ return {
                 line(function() return `You hold {held()} turnips` end)
                 for _, turnips in { 10, 100, 500 } do
                     column:button({
-                        text = function() return `Buy {turnips} ({commas(turnips * prices().buy)})` end,
+                        text = function() return `Buy {turnips} ({money.commas(turnips * prices().buy)})` end,
                         onPress = function()
                             if on() then
                                 buy(turnips)

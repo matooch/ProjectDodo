@@ -12,8 +12,8 @@ local FRUITS = {
     { name = "Peach", item = 2286, trees = { 60356, 60357, 60358, 60359, 60106 } },
     { name = "Cherry", item = 2287, trees = { 60354, 60355, 60353, 60352, 60105 } },
 }
--- SaveLand.AirportThemeColor, 0 to 4 (the game reads no higher)
-local COLOURS = { "1", "2", "3", "4", "5" }
+-- SaveLand.AirportThemeColor from 0, as seen in the game. 4 is not a colour: the island crashed loading with it.
+local COLOURS = { "Blue", "Yellow", "Red", "Green" }
 
 local function byItem(item)
     for _, fruit in FRUITS do
@@ -78,8 +78,9 @@ local function setup(ctx)
         if chosen.fruit then
             setFruit(chosen.fruit)
         end
-        if chosen.airport then
-            acnh.land().AirportThemeColor = table.find(COLOURS, chosen.airport) - 1
+        local colour = chosen.airport and table.find(COLOURS, chosen.airport)
+        if colour then
+            acnh.land().AirportThemeColor = colour - 1
         end
     end)
 

@@ -50,17 +50,20 @@ local function setup(ctx)
         view:close()
     end
 
+    local seen = false -- since it was asked to open: a screen also closes when the player was too busy for it to open
     view = screen.new({
         onOpen = function()
             table.clear(chosen)
         end,
         -- closed with B: it does not come back by itself
         onClose = function()
-            if ctx.active() then
+            if seen and ctx.active() then
                 state().shown = true
             end
+            seen = false
         end,
         build = function(root)
+            seen = true
             root:rect({ width = 1920, height = 1080, color = { 0, 0, 0 }, alpha = 0.5 })
             local panel = root:panel({ width = 1300, height = 940, radius = 48, color = PAPER })
             local column = panel:column({ width = 1200, gap = 18, align = "center" })

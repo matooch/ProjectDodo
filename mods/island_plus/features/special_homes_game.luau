@@ -26,6 +26,7 @@ local HOUSES, HOUSE_STEP, HOUSE_SIZE = 0x119228, 0xfa08, 0x28a28
 local LEVEL, OUTSIDE, ORDER = 0x0, 0x4, 0xa -- in a SavePlayerHouse
 local NOBODY = -1
 local LARGEST = 8 -- all six rooms
+local FIRST_HOUSE = 2 -- 1 is the tent
 local FIRST_LOOK = { wall = 0, roof = 0, door = 0 } -- what the game's own largest house has at first
 local ROW_VTABLE, CELL_VTABLE = 0x499ce20, 0x47f9750
 local FIELDS, MAIN_FIELD = 0x509d040, 0x38 -- the field manager; its main island
@@ -46,6 +47,7 @@ local types = acnh.define({
             construct = "0x26f3760 void(ptr house)", -- an empty one
             whoPlays = "0x242d29c u32()", -- as the owner of a house is noted
             houseOf = "0x2a5e950 bool(ptr slot, u32 resident)",
+            ownLevel = "0x256c940 u32(PlayerIndex* player)", -- of the house that is the player's, wherever they are
         },
     },
 })
@@ -177,6 +179,11 @@ function special.openUp(isOn)
     -- Decorating, the storage and the rest are for who lives there
     types.House.isPlayersOwn:replace(function(original, player)
         return original(player) or isOn() and special.inside() ~= nil
+    end)
+    -- Who still lives in a tent is not offered the decorating mode, in no home
+    Home.ownLevel:replace(function(original, player)
+        local level = original(player)
+        return if level < FIRST_HOUSE and isOn() and special.inside() then FIRST_HOUSE else level
     end)
 end
 

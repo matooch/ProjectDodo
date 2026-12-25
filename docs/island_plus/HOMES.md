@@ -37,7 +37,9 @@ move the home, take it away. The game side is `special_homes_game.luau`.
 - **The outside is what the ids say, not the level.** New houses have the tent's wall, roof and door (7, 4, 7). With those a
   house of level 8 still looks like a tent. All styles of model names with `04` are for the full size. The `Order...` ids are
   written too, so that nothing changes overnight.
-- **Decorating** is allowed by `House.isPlayersOwn` (0x2815598) alone. It says yes in these rooms.
+- **Decorating** asks two things (at 0x2df7294): `House.isPlayersOwn` (0x2815598), and that the level of the player's own house
+  (0x256c940) is not 1. So who lives in a tent has no decorating mode, there or here. In these rooms the first says yes and the
+  second says at least 2, no more than that, as other things go by the level too.
 - **Walking against it**: `construction.reload()` shows the new house, but one walks through it. A stage change to `MainField`
   (`homes_game.leave`) makes the collision, too.
 - **The plot** is 5 by 4 cells, as for a resident's tent, with a cell before the door: x odd and z even in half cells. Plants and

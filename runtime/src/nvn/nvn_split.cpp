@@ -96,6 +96,15 @@ Follow g_follow[2];
 constexpr Vec kLead{0, 10, 10};  // where the game's camera looks from a player who stands
 std::chrono::steady_clock::time_point g_followed;
 
+// A message window is made for the whole width, and is the main player's: they have the whole picture meanwhile.
+std::atomic<uint64_t> g_message{0};  // the last frame one was up
+constexpr uint64_t kMessageUpdates[] = {0x2ea3b70, 0x2ea3c70, 0x2ea3e78, 0x2ea3f7c};  // appear, play, next, wait
+void message_update(CPU& c, uint64_t address, Fn original, int) {
+    g_message = g_frame_no;
+    call_past_detour(c, address, original);
+}
+bool message_up() { return g_message && g_frame_no - g_message < 12; }  // not back to two between two windows
+
 // Whether there are two views now, and their cameras (in g_follow). The game's own camera is `pos`, `at`.
 // `advance`: the first time in a frame.
 bool follow(uint64_t camera, Vec pos, Vec at, bool advance) {
@@ -181,7 +190,8 @@ void apply_camera(CPU& c, uint64_t address, Fn original, int) {
     const bool first = g_camera_frame != g_frame_no;
     g_camera_frame = g_frame_no;
     const bool two = follow(camera, pos, at, first);
-    g_marks[g_frame_no % 8] = {two, uint8_t(g_frame_no & 1)};
+    const bool whole = two && message_up();
+    g_marks[g_frame_no % 8] = {two && !whole, uint8_t(g_frame_no & 1)};
     static int states[9] = {};  // to log each change of a player's or the camera's state
     bool changed = states[8] != get_at<int32_t>(camera + 0x410);
     states[8] = get_at<int32_t>(camera + 0x410);
@@ -192,11 +202,11 @@ void apply_camera(CPU& c, uint64_t address, Fn original, int) {
         }
     if (tracing() && first && (changed || g_frame_no % 600 == 0))
         log("split: frame %llu %s camera %d at %.1f %.1f %.1f pos %.1f %.1f %.1f, views at %.1f %.1f, %.1f %.1f, players %s",
-            (unsigned long long)g_frame_no, two ? "two views" : "one", states[8], double(at.x), double(at.y), double(at.z),
+            (unsigned long long)g_frame_no, whole ? "message" : two ? "two views" : "one", states[8], double(at.x), double(at.y), double(at.z),
             double(pos.x), double(pos.y), double(pos.z), double(g_follow[0].at.x), double(g_follow[0].at.z),
             double(g_follow[1].at.x), double(g_follow[1].at.z), players_text().c_str());
     if (two) {
-        const Follow& f = g_follow[g_frame_no & 1];
+        const Follow& f = g_follow[whole ? 0 : g_frame_no & 1];
         g_lent = {camera, pos, at, f.at + f.zoom, f.at};
         st(camera + 0x290, g_lent.use_pos), st(camera + 0x2a8, g_lent.use_at);
     }
@@ -233,6 +243,7 @@ bool install() {
     const bool ok = set_detour(kModuleBase + kApply, apply_camera, 0) &&
                     set_detour(kModuleBase + kUpdate, update_camera, 0) &&
                     set_detour(kModuleBase + kUpdateLate, update_camera, 0) && set_detour(kModuleBase + kOffScreen, off_screen, 0);
+    for (uint64_t at : kMessageUpdates) set_detour(kModuleBase + at, message_update, 0);
     log("split: split screen %s", ok ? "on" : "could not hook the game");
     return ok;
 }

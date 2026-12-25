@@ -15,7 +15,7 @@ local function isHome()
 end
 
 return {
-    title = "homes",
+    title = "Homes",
     settings = {
         { "homes_app", true, name = "Homes app", info = "A phone app to edit any villager's house, inside and outside" },
     },

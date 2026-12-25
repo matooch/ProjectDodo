@@ -24,8 +24,13 @@ local function online()
     return session.players > math.max(here, 1)
 end
 
+local started = false -- the first frame has run: before it the game has no flags yet, and reading one crashes it
+
 -- Land flag "FinishiPC1Prologue" is set once the first player's first day is over. False before a save is loaded.
 local function secondDay()
+    if not started then
+        return false
+    end
     local ok, done = pcall(acnh.flag, "FinishiPC1Prologue")
     return ok and done ~= 0
 end
@@ -56,6 +61,7 @@ function gate.start(chosen)
     local players = acnh.watch("PlayerActor")
     local frame = 0
     game.onFrame(function()
+        started = true
         frame += 1
         if frame % 30 ~= 0 or next(players()) == nil or not gate.active() then
             return

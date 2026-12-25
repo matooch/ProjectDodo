@@ -57,7 +57,7 @@ return {
 
         -- The remodelling goes to Resident Services when it is over: back to where the player stood instead
         acnh.actions.SystemRequestChangeStage.update:replace(function(original, self)
-            if not visit.villager or not isHome() or self:get("TargetStage") ~= OFFICE then
+            if not visit.villager or not ctx.active() or not isHome() or self:get("TargetStage") ~= OFFICE then
                 original(self)
                 return
             end

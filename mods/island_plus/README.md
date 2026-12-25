@@ -125,6 +125,7 @@ With `video.split_screen = 1` in the game's `config.ini`, each of you has a view
 - Guests are the game's own hotel guests: once the hotel is open, the game fills the list itself each day.
 - A villager you ask to leave is gone at once, and the island loads again around you.
 - A villager who still lives in a tent has no home to change: the house is there tomorrow.
+- The mod keeps the date, the bank account and the turnip prices of one island, in `user/mod_data/island_plus.json`. Before you start another island or switch to one, close the game and move that file away; put it back when you return to the first.
 - Isabelle's home and the twins' home take the last two player houses: take one away before you play without the mod with a seventh player, or that player's tent is lost.
 - The island's first day is in your own time, and in an online session the day runs at its normal speed.
 - The campsite app invites only a villager who does not live on the island, and only once the island has a campsite.

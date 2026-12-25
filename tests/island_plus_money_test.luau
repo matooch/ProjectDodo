@@ -89,4 +89,30 @@ assert(money.artOffer({}, genuine, fakes, {}, 4, rand) == nil)
 local one = money.artOffer({ genuine[3] }, genuine, fakes, { [3] = true }, 4, rand)
 assert(one ~= nil and #one == 4)
 
+-- Redd in the phone: one artwork a day for each player, cleared by a new day
+local data = { date = "day 1", offer = { 11, 22, 33, 44 } }
+local sales = money.artSales(data, "day 1")
+assert(money.artSales(data, "day 1") == sales, "a new table for the same day")
+assert(data.date == "day 1" and data.offer[1] == 11, "the offer moved")
+assert(money.artCanBuy(sales, 1, 0) == true and select(2, money.artCanBuy(sales, 1, 0)) == nil)
+assert(money.artCanBuy(sales, 0, 0) == false and select(2, money.artCanBuy(sales, 0, 0)) == "no such artwork")
+assert(money.artBuy(sales, 2, 0) and money.artSold(sales, 2) and not money.artSold(sales, 1))
+local ok, why = money.artCanBuy(sales, 2, 0)
+assert(not ok and why == "sold")
+ok, why = money.artCanBuy(sales, 3, 0)
+assert(not ok and why == "bought", why) -- player 0 has bought one already
+ok, why = money.artCanBuy(sales, 3, 1)
+assert(ok, why) -- another player may
+assert(not money.artBuy(sales, 2, 1), "bought a sold piece")
+assert(not money.artCanBuy(sales, 3.5, 1))
+-- game.data keeps string keys, or 1 to n without gaps: a gap would lose all the mod keeps
+for _, list in { sales.sold, sales.bought } do
+    for key in list do
+        assert(type(key) == "string", "a key game.data cannot keep")
+    end
+end
+sales = money.artSales(data, "day 2")
+assert(money.artSales(data, "day 2") == sales)
+assert(not money.artSold(sales, 2) and money.artCanBuy(sales, 1, 0))
+
 print("island_plus money: ok")

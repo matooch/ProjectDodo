@@ -12,6 +12,7 @@
 #include "nvn_split.h"
 
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -86,50 +87,45 @@ bool test_offset(Vec& out) {
 }
 float distance_setting(const char* key, float fallback) { return config_get_float(key, fallback); }
 
-// The second view, following its player: what the game's camera is to the main player, taken over.
+// A view's camera while there are two. The game's own looks at the middle of the group then, so both are ours: the game's
+// distance and tilt (zoom: position - target), over a player of their own.
 struct Follow {
-    bool has = false;
-    Vec at, zoom, lead;  // zoom: position - target; lead: target - player, both of the main view
-    Vec main_was;
-} g_follow;
+    Vec at, zoom;
+};
+Follow g_follow[2];
+constexpr Vec kLead{0, 10, 10};  // where the game's camera looks from a player who stands
+std::chrono::steady_clock::time_point g_followed;
 
-// Whether there are two views now, and the second one's camera. The game's own camera is `pos`, `at`.
+// Whether there are two views now, and their cameras (in g_follow). The game's own camera is `pos`, `at`.
 // `advance`: the first time in a frame.
-bool second_camera(uint64_t camera, Vec pos, Vec at, bool advance, Vec& out_pos, Vec& out_at) {
+bool follow(uint64_t camera, Vec pos, Vec at, bool advance) {
     const int32_t state = get_at<int32_t>(camera + 0x408 + 8);  // CameraGame's state: 0 outdoors, 24 fishing
     const uint64_t first = player_actor(main_player());
-    if (!first || (state != 0 && state != 24)) return g_apart = false, g_follow.has = false;
-    const Vec one = position_of(first);
-    Vec two, offset;
+    if (!first || (state != 0 && state != 24)) return g_apart = false;
+    Vec who[2] = {position_of(first)}, offset;
     uint64_t second = 0;
     for (int i = 0; i < 8 && !second; i++)
         if (i != main_player()) second = player_actor(i);
-    if (second) two = position_of(second);
-    else if (test_offset(offset)) two = one + offset;
-    else return g_apart = false, g_follow.has = false;
+    if (second) who[1] = position_of(second);
+    else if (test_offset(offset)) who[1] = who[0] + offset;
+    else return g_apart = false;
 
-    const Vec d = two - one;
+    const Vec d = who[1] - who[0];
     const float away = std::sqrt(d.x * d.x + d.z * d.z);
     if (g_apart ? away < distance_setting("video.split_join", 70) : away <= distance_setting("video.split_apart", 95))
-        return g_apart = false, g_follow.has = false;
+        return g_apart = false;
 
-    // The camera's own shape is taken over while it is the walking one's; its lead while the main player stands.
-    if (!g_follow.has) g_follow = {true, two + (at - one), pos - at, at - one, one};
-    if (!advance) {
-        out_at = g_follow.at, out_pos = g_follow.at + g_follow.zoom;
-        return g_apart = true;
+    if (g_apart && !advance) return true;
+    const auto now = std::chrono::steady_clock::now();
+    const float dt = std::clamp(std::chrono::duration<float>(now - g_followed).count(), 1 / 240.0f, 1 / 15.0f);
+    g_followed = now;
+    const float step = 1 - std::exp(-dt * 7);  // the same at 30, 60 and 120 frames a second
+    for (int v = 0; v < 2; v++) {
+        const Vec to = who[v] + kLead, gap = to - g_follow[v].at;
+        const bool jump = !g_apart || std::sqrt(gap.x * gap.x + gap.z * gap.z) > 100;  // new, or the player was moved
+        g_follow[v].at = jump ? to : g_follow[v].at + gap * step;
+        if (state == 0 || !g_apart) g_follow[v].zoom = pos - at;
     }
-    const Vec moved = one - g_follow.main_was;
-    g_follow.main_was = one;
-    const bool still = std::abs(moved.x) + std::abs(moved.z) < 0.01f;
-    if (state == 0) g_follow.zoom = pos - at;
-    if (still && state == 0) g_follow.lead = g_follow.lead + ((at - one) - g_follow.lead) * 0.1f;
-    const Vec to = two + g_follow.lead;
-    const Vec gap = to - g_follow.at;
-    // As fast as the game's own at 30 frames a second; a jump (a warp) at once
-    const float step = std::sqrt(gap.x * gap.x + gap.z * gap.z) > 100 ? 1.0f : 1 - std::pow(0.8f, 30.0f / 60.0f);
-    g_follow.at = g_follow.at + gap * step;
-    out_at = g_follow.at, out_pos = g_follow.at + g_follow.zoom;
     return g_apart = true;
 }
 
@@ -138,7 +134,20 @@ bool tracing() {
     return on;
 }
 
-// The second view's values stay in the camera until it is updated next: much of the game asks the camera itself what is
+std::string players_text() {
+    std::string t;
+    char b[80];
+    for (int i = 0; i < 8; i++)
+        if (const uint64_t actor = player_actor(i)) {
+            const Vec p = position_of(actor);
+            std::snprintf(b, sizeof b, " %d: %.1f %.1f %.1f state %d", i, double(p.x), double(p.y), double(p.z),
+                          get_at<int32_t>(actor + 0x280));
+            t += b;
+        }
+    return t;
+}
+
+// A view's values stay in the camera until it is updated next: much of the game asks the camera itself what is
 // near enough to be there (main+11fded8 and others read its target).
 struct Lent {
     uint64_t camera = 0;
@@ -169,18 +178,27 @@ void apply_camera(CPU& c, uint64_t address, Fn original, int) {
 
     give_back(camera);  // the second of the frame's two calls
     const Vec pos = ld<Vec>(camera + 0x290), at = ld<Vec>(camera + 0x2a8);
-    Vec use_pos, use_at;
     const bool first = g_camera_frame != g_frame_no;
     g_camera_frame = g_frame_no;
-    const bool two = second_camera(camera, pos, at, first, use_pos, use_at);
+    const bool two = follow(camera, pos, at, first);
     g_marks[g_frame_no % 8] = {two, uint8_t(g_frame_no & 1)};
-    if (tracing() && first && g_frame_no % 1200 < 2)
-        log("split: frame %llu %s at %.1f %.1f %.1f pos %.1f %.1f %.1f, second at %.1f %.1f %.1f",
-            (unsigned long long)g_frame_no, two ? "two views" : "one", double(at.x), double(at.y), double(at.z),
-            double(pos.x), double(pos.y), double(pos.z), double(use_at.x), double(use_at.y), double(use_at.z));
-    if (two && (g_frame_no & 1)) {
-        g_lent = {camera, pos, at, use_pos, use_at};
-        st(camera + 0x290, use_pos), st(camera + 0x2a8, use_at);
+    static int states[9] = {};  // to log each change of a player's or the camera's state
+    bool changed = states[8] != get_at<int32_t>(camera + 0x410);
+    states[8] = get_at<int32_t>(camera + 0x410);
+    for (int i = 0; tracing() && i < 8; i++)
+        if (const uint64_t actor = player_actor(i)) {
+            const int s = get_at<int32_t>(actor + 0x280);
+            changed |= s != states[i], states[i] = s;
+        }
+    if (tracing() && first && (changed || g_frame_no % 600 == 0))
+        log("split: frame %llu %s camera %d at %.1f %.1f %.1f pos %.1f %.1f %.1f, views at %.1f %.1f, %.1f %.1f, players %s",
+            (unsigned long long)g_frame_no, two ? "two views" : "one", states[8], double(at.x), double(at.y), double(at.z),
+            double(pos.x), double(pos.y), double(pos.z), double(g_follow[0].at.x), double(g_follow[0].at.z),
+            double(g_follow[1].at.x), double(g_follow[1].at.z), players_text().c_str());
+    if (two) {
+        const Follow& f = g_follow[g_frame_no & 1];
+        g_lent = {camera, pos, at, f.at + f.zoom, f.at};
+        st(camera + 0x290, g_lent.use_pos), st(camera + 0x2a8, g_lent.use_at);
     }
     call_past_detour(c, address, original);
 }

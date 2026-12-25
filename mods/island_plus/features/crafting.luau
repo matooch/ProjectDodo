@@ -5,10 +5,10 @@ local ui = require("@acnh/ui")
 local screen = require("@acnh/screen")
 local tables = require("@acnh/tables")
 local personal = require("./personal")
+local queue = require("./crafting_queue")
 
 local EMPTY = 0xfffe
 local COOKING = 2311512054 -- RecipeDataType of the kitchen's recipes, which are not offered
-local MOST = 99 -- of one thing in a queue
 local PER_FRAME = 4 -- crafts a frame: a long queue does not hold up the game
 local LINES = 9 -- of the queue and the materials, as many as the panel has room for
 
@@ -73,10 +73,6 @@ local function stock(me)
     return found
 end
 
-local function total(of)
-    return if of then of.pockets + of.storage + of.store else 0
-end
-
 -- The DIY recipes the player has learned
 local function recipes(me)
     local learned = {}
@@ -116,66 +112,21 @@ local function recipes(me)
     return learned
 end
 
-local state = { recipes = {}, stock = {}, queue = {}, order = {}, job = nil, asked = nil }
-
--- What the queue needs, by item, in the order it was asked for
-local function needs()
-    local sum, order = {}, {}
-    for _, recipe in state.order do
-        for _, material in recipe.materials do
-            if not sum[material.id] then
-                sum[material.id] = 0
-                table.insert(order, material.id)
-            end
-            sum[material.id] += material.amount * state.queue[recipe]
-        end
-    end
-    return sum, order
-end
-
--- How many more of a recipe the materials are for, with what the rest of the queue takes
-local function canMake(recipe)
-    local sum = needs()
-    local most = MOST
-    for _, material in recipe.materials do
-        local mineToo = if state.queue[recipe] then material.amount * state.queue[recipe] else 0
-        local left = total(state.stock[material.id]) - (sum[material.id] or 0) + mineToo
-        most = math.min(most, math.max(left // material.amount, 0))
-    end
-    return most
-end
-
-local function setQueue(recipe, count)
-    local at = table.find(state.order, recipe)
-    if count > 0 then
-        state.queue[recipe] = count
-        if not at then
-            table.insert(state.order, recipe)
-        end
-    else
-        state.queue[recipe] = nil
-        if at then
-            table.remove(state.order, at)
-        end
-    end
-end
+local state = { recipes = {}, stock = {}, queue = queue.new(), job = nil, asked = nil }
 
 -- Why the queue cannot be made, nil when it can
 local function whyNot(me)
-    if #state.order == 0 then
+    if #state.queue.order == 0 then
         return "Nothing to make yet: choose a recipe first."
     end
-    local sum, order = needs()
+    local sum, order = queue.needs(state.queue)
     for _, id in order do
-        local have = total(state.stock[id])
+        local have = queue.total(state.stock[id])
         if have < sum[id] then
             return `{sum[id] - have} more {itemName(id)} needed.`
         end
     end
-    local slots = 0
-    for _, recipe in state.order do
-        slots += math.ceil(state.queue[recipe] * recipe.made / recipe.stack)
-    end
+    local slots = queue.slots(state.queue)
     local free = types.Storage.freeSlots(me.index)
     for _, item in me:pockets() do
         if item.UniqueID == EMPTY then
@@ -261,7 +212,7 @@ local function work()
         return
     end
     for _ = 1, PER_FRAME do
-        local recipe = state.order[1]
+        local recipe = state.queue.order[1]
         if not recipe then
             return finish(job)
         end
@@ -270,7 +221,7 @@ local function work()
             return finish(job, why)
         end
         job.done += 1
-        setQueue(recipe, state.queue[recipe] - 1)
+        queue.set(state.queue, recipe, state.queue.counts[recipe] - 1)
     end
 end
 
@@ -285,21 +236,17 @@ local function start()
         screen.toast(why, 5)
         return
     end
-    local sum = 0
-    for _, recipe in state.order do
-        sum += state.queue[recipe]
-    end
-    state.job = { me = me, done = 0, total = sum }
+    state.job = { me = me, done = 0, total = queue.count(state.queue) }
 end
 
 local function ask(recipe)
     if state.job then
         return
     end
-    local most = canMake(recipe)
-    screen.prompt({ max = MOST, title = `How many? (materials for {most})`, unit = "x" }, function(count)
+    local most = queue.canMake(state.queue, state.stock, recipe)
+    screen.prompt({ max = queue.MOST, title = `How many? (materials for {most})`, unit = "x" }, function(count)
         if count then
-            setQueue(recipe, count)
+            queue.set(state.queue, recipe, count)
         end
     end)
 end
@@ -339,11 +286,11 @@ local function build(root)
                 })
                 cell:text(function()
                     local recipe = found[index()]
-                    local queued = state.queue[recipe]
+                    local queued = state.queue.counts[recipe]
                     return if queued then `{recipe.name}  x{queued}` else recipe.name
                 end, { size = 36, x = -10, width = 520, align = "left", color = ink, room = 96 })
                 cell:text(function()
-                    return tostring(canMake(found[index()]))
+                    return tostring(queue.canMake(state.queue, state.stock, found[index()]))
                 end, { size = 36, x = 330, width = 100, color = ink, room = 8 })
             end,
             onPress = function(index)
@@ -361,18 +308,18 @@ local function build(root)
     end, { size = 40, y = 340, color = ink, room = 40 })
     right:text(function()
         local all = {}
-        for _, recipe in state.order do
-            local count = state.queue[recipe]
+        for _, recipe in state.queue.order do
+            local count = state.queue.counts[recipe]
             table.insert(all, `{count * recipe.made} x {recipe.name}`)
         end
         return if #all > 0 then lines(all) else "Press A on a recipe."
     end, { size = 32, y = 140, width = 760, color = ink, room = 512 })
     right:text("Materials (need / have)", { size = 36, y = -40, color = ink })
     right:text(function()
-        local sum, order = needs()
+        local sum, order = queue.needs(state.queue)
         local all = {}
         for _, id in order do
-            local have = total(state.stock[id])
+            local have = queue.total(state.stock[id])
             table.insert(all, `{itemName(id)}  {sum[id]} / {have}{if have < sum[id] then "  missing" else ""}`)
         end
         return lines(all)
@@ -403,7 +350,7 @@ local function openWhenFree()
     local me = acnh.me()
     state.recipes = recipes(me)
     state.stock = stock(me)
-    state.queue, state.order = {}, {}
+    state.queue = queue.new()
     mine:open() -- gives up by itself while the player is busy, and is asked again
 end
 

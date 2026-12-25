@@ -200,7 +200,7 @@ arrivals, the flight scenes and visitors.
    so each player gets 60 pictures a second. Measure first on the target PC: draw time per view must stay under about 8 ms,
    on the CPU too. Shadow maps may be shareable between views; the rest is drawn twice.
 6. **Buildings.** First version: players enter and leave together (D19). Ask the other player first, and bring them along
-   from anywhere on the island. Separate places are on hold (O11).
+   from anywhere on the island. Separate places are O11.
 Fallback if step 2 or 3 fails: two copies through local play (`docs/LOCAL_PLAY.md`).
 *Done:* two players on opposite sides of the island, each fully visible and in control, for 30 minutes.
 
@@ -279,17 +279,54 @@ Out of scope: the walk between home and office, seeing Isabelle arrive through t
 Test: enter home and office at 20:50, 21:10, 3:00 and 6:10; call, use the desk, leave, go home; say no; New Year's Eve; first
 visit; the announcement in day clothes; decorating with Isabelle there; no home; settings off; the twins as before.
 
-## On hold
+**O11 One inside, one outside.** Needs O10. The user gave the go for the study on 25 December 2026. First a study that ends in go or
+no-go; nothing is built before the user has seen its result.
+*For the player:* in split screen either player goes through any door alone. The other stays where they are and plays on. Inside,
+one can do all that one can do there alone: storage, decorating, buying, talking. Each one's menus are in their own half.
 
-**O11 One inside, one outside.** Future nice-to-have: do not start without the user's go. Needs O10 steps 1 to 4. Research spike, then go or no-go. O10 must not depend on it.
-Known: `stageName` is one global, and `FieldItemMgr.field` is one pointer, to the island outdoors and to the room in a
-home. So the normal door replaces the island. The idea is not to use the door's loading:
-1. Keep the island loaded and build the room as a hidden space far outside the map: floor, walls and furniture as actors
-   (`IndoorActorParts`, `IndoorActorRoomInterior`, `FtrActorMgr.make`), with collision.
-2. Give the room its own `FieldItems`, and switch `FieldItemMgr.field` (and whatever else reads "where am I") only while
-   the player inside is updated. List every reader of both globals first; that list decides go or no-go.
-3. Light, sound, weather and camera per view: no sun or rain indoors.
-4. Order: an empty player home to walk in, then using furniture, then decorating, then villager homes. Shops and the
-   museum last, or never: they have their own staff, scripts and stage data.
-*Done:* go or no-go with the list of readers; on go, one player walks and sits at home while the other plays outside for
-30 minutes, and the save is intact.
+Decided by the user:
+
+| Question | Answer |
+|---|---|
+| Which buildings | All, or it is not worth doing. So the hardest is looked at first |
+| What the one inside can do | Storage and decorating too, for either player: player 2 needs pockets of their own |
+| A menu or a conversation of one | The other plays on. After walking in works |
+| If one running game cannot do it | Report the reasons and stop. No linked copies, no taking turns |
+
+Known (3.0.3): `stageName` is one global (0x54cdaf8) with 43 direct uses in the code, each perhaps behind a function that many call.
+`FieldItemMgr` (0x509d040) has one `field`, the island's or the room's; 176 uses. A door replaces the whole place. The views
+of O10 take turns, one a frame. In couch co-op a follower has no pockets and no phone, and the game takes everybody along at a door.
+
+The study, in this order. Each step can end it:
+1. **What a place is.** What a stage change tears down and makes: heaps, managers, actors, collision, scripts, staff, sound, light.
+   Who reads the two globals: sorted into "about this player", "about the island", "drawing", "does not matter".
+2. **Can two exist?** Compare the ways, for the hardest first (Nook's Cranny, the museum, Resident Services), then homes:
+   a. the room as actors far outside the loaded island; b. two whole places in memory, with the globals and managers
+   switched at each turn; c. any better one that is found. For each: what breaks, memory, time in a frame of 8.3 ms.
+3. **The smallest proof** of the best way, in a throwaway copy: both places loaded, both drawn in turns, a player walking in each.
+4. **Player 2 as a full player.** What makes them a follower, and whether pockets, phone, storage and decorating can work for them.
+5. **Two halves with menus.** Whether menus, conversations and scripts can run for one player while the other moves.
+
+Holes in the experience, with what is proposed. The study says whether each can be had:
+
+| Hole | Proposed |
+|---|---|
+| Both go into the same building | Both are in the same room, together as today |
+| One comes out while the other is far away | They come out at the door, and the views stay apart |
+| Both decorate, or one decorates the home the other stands in | One at a time in one place; the second is told so |
+| Both use one storage | One at a time |
+| Both talk to the same character, or one is needed in two places (Isabelle, the twins, a villager at home) | A character is in one place only, with the player who came first |
+| Bells and items bought or moved in both places at once | Each has pockets of their own; storage and the island change one after the other |
+| Saving, and leaving the game, with players apart | The save is of the island and both players; next time both start outdoors |
+| 5:00 and the announcement, holidays, a shop closing with someone in it | Both are brought together for the announcement; a shop waits, as with one player |
+| The clock stands still in menus and while decorating | Only while both are in one |
+| Light, rain, music and sounds of two places | Light and weather by view; music of the main player's place, sounds of both |
+| One leaves the party, or a controller goes off | The one who stays goes on; a follower who comes back starts next to them |
+| Flights, visitors, online | Never apart: the feature is off |
+| A third and fourth player | Not in the first version: they stay with the main player |
+| Something goes wrong while apart | Never a damaged save: the save is copied before the first door of a session |
+
+*The study is done* with `docs/island_plus/TWO_PLACES.md`: go or no-go for all buildings, the evidence (addresses, what was run and
+seen), the answer for each hole, the parts to build in order with what can go wrong in each, and what is still not known.
+*The feature is done* when two players spend 30 minutes apart, through every kind of building, at 120 frames a second, and the
+save is intact.

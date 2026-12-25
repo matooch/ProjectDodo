@@ -63,7 +63,7 @@ Difficulty: **E** easy, **M** medium, **H** hard, **R** research first, may not 
 | 31 | One button puts everything except tools into storage, at home, at the shed and similar | E | `Storage.put`, `Storage.freeSlots`, the pockets' items and each item's tool kind are all mapped | S16 |
 | 32 | Redd here every day with new art | M | His shop events (`Fox...`) and the week's visitor schedule are mapped | S17 |
 | 33 | 60 fps for each player | R | The logic runs at 120 updates a second with a SpeedFix made for 120, so the two cameras take turns and each player gets 60 a second ([SPLIT_SCREEN.md](SPLIT_SCREEN.md)) | O10 |
-| 34 | One player indoors while the other is outside | R | **On hold, future nice-to-have.** The game keeps one current place, and a door replaces it. An idea is kept in O11 | O11 |
+| 34 | One player indoors while the other is outside | R | **In study.** The game keeps one current place, and a door replaces it. Go or no-go comes first | O11 |
 
 ## 4. Time
 
@@ -140,6 +140,7 @@ D1, D2 and D4 are confirmed. D20 is decided. D3 and D19 are decided: one instanc
 | D19 | If one game cannot hold two places | **Decided:** one shared island. Both players are full residents. They enter buildings together | Linked copies, only if the second camera itself fails |
 | D20 | Nook's Cranny while the twins have a home | Decided: closed from 22:00 to 8:00, the twins are at home then | Never closed, the twins never home |
 | D21 | Isabelle at night | Decided: at home from 21:00 to 6:00 once there is a home; Resident Services stays open, and Isabelle can be called there | Always at the desk |
+| D22 | One inside, one outside | Decided: every building or none; storage and decorating for both players; menus of one do not stop the other | Going in together, as now (also if the study says no) |
 
 ## 7. Order of work
 
@@ -159,7 +160,7 @@ S1 comes before all other mod briefs. Within a phase, briefs marked parallel in 
 
 - **Haiku** (H1 to H4): read extracted tables and texts, write lists. Never designs or edits the mod.
 - **Sonnet** (S0 to S17): features with known hooks and a clear test.
-- **Opus** (O1 to O10; O11 is on hold): save structure, day change, editors, rendering. Also reviews every brief that writes to the save.
+- **Opus** (O1 to O11; O11 starts with a study): save structure, day change, editors, rendering. Also reviews every brief that writes to the save.
 
 ## 9. State
 

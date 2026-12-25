@@ -47,11 +47,12 @@ return {
         local function starter()
             local data, me = ledger(), acnh.me()
             if not on() or data.starter or not me or ctx.settings.bank_starter <= 0 then
-                return
+                return false -- not yet: Island Setup asks again
             end
             data.starter = true
             local amount = receive(me, math.floor(ctx.settings.bank_starter))
             screen.toast(`{money.commas(amount)} starter bells arrived`, 4)
+            return true
         end
 
         ctx.islandSetup({

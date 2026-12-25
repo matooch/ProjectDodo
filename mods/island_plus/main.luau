@@ -9,7 +9,7 @@
 --   ctx.onNewDay(f), ctx.onFirstActive(f)   f() after a new day began; once, when the mod starts to act on an island
 --   ctx.islandSetup(entry)   something to choose once in the Island Setup screen (features/island_setup.luau). entry is
 --       { id = "bank_starter", name = "Starter money", info = "One line under it" (or nil), apply = function() end }
---     apply() is called once per island, when the player confirms. For a choice add
+--     apply() is called once per island, when the player confirms; again when it returned false. For a choice add
 --       options = { "Red", "Blue" }, label = function(value) return value end (or nil), current = function() end (or nil)
 --     then apply(value) is called when the player confirms another value than current() (without current: than the one
 --     applied last, at first options[1]). The screen opens by itself once, and again from the phone's Island Plus app.

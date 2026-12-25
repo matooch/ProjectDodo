@@ -15,6 +15,9 @@ Island Plus is a pack of quality-of-life changes for your island. It adds phone 
 
 3. In the game, press **F1** and open the **Mods** page to change the mod's settings.
 
+Start a new island without Island Plus and turn it on when your first day is over: nothing of it happens before, the game
+cannot be saved on that day, and in one of our tests with the mod on the nap that ends it never stopped loading.
+
 ## Features
 
 | Feature | What it does | Where to find it | Limits |

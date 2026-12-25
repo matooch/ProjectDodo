@@ -40,7 +40,7 @@ local function setup(ctx)
             elseif not done[entry.id] then
                 local ok, why = pcall(entry.apply)
                 if ok then
-                    done[entry.id] = true
+                    done[entry.id] = why ~= false or nil
                 else
                     print(`island_plus: setup {entry.id}: {why}`)
                 end

@@ -1,2 +1,7 @@
--- Not written yet (docs/island_plus/BRIEFS.md)
-return { title = "homes", settings = {}, setup = function(ctx) end }
+return {
+    title = "homes",
+    settings = {},
+    setup = function(ctx)
+        pcall(function() require("./dbg_homes")(ctx) end) -- TEMP
+    end,
+}

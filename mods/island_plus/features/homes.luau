@@ -29,18 +29,20 @@ return {
                 screen.toast("Island Plus starts on your island's second day.")
                 return
             end
-            local entries, tents = {}, {}
+            local entries, tents = {}, 0
             for _, home in game_homes.list() do
                 local one = picker.find(home.id)
-                if one then
-                    table.insert(if home.tent then tents else entries, one)
+                if home.tent then
+                    tents += 1
+                elseif one then
+                    table.insert(entries, one)
                 end
             end
             picker.open({
                 title = "Whose home?",
                 list = entries,
                 over = over,
-                empty = if #tents > 0 then "Tents cannot be changed. The house is there tomorrow." else "Nobody with a house here.",
+                empty = if tents > 0 then "Tents cannot be changed. The house is there tomorrow." else "Nobody with a house here.",
                 onPick = function(one, mine)
                     mine:close()
                     phone.close()
@@ -55,8 +57,7 @@ return {
 
         -- The remodelling goes to Resident Services when it is over: back to where the player stood instead
         acnh.actions.SystemRequestChangeStage.update:replace(function(original, self)
-            if not visit.villager or not isHome()
-                or self:get("TargetStage") ~= OFFICE then
+            if not visit.villager or not isHome() or self:get("TargetStage") ~= OFFICE then
                 original(self)
                 return
             end

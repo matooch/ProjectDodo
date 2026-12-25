@@ -25,11 +25,28 @@ Not done: other players' houses (D14). `House.isPlayersOwn` is where to start, a
 
 If the game is closed in the middle, a plan that was already "all done" is moved in by the game the next day.
 
-## For O8 (homes without a villager, in unused player-house slots)
+## Homes for Isabelle and the twins (brief O8)
 
-- `homes.leave(position)` and the stage change under it work for any stage: `PlayerHouse0` to `7` are the players' houses.
-- `write(tracker, size, change)` is for any part of the land's save that has its own tracker.
-- The remodelling itself cannot be used: Nook, the room and the planner all start from a villager's number. A player's house
-  has its own decorating mode, which the game allows to who lives there (`House.isPlayersOwn`): that one check is the start.
-- The outside of a player's house: write `Wall`, `Roof` and `Door` (or `Order...` and `construction.finishHouse`), then
-  `construction.reload()`.
+App "New homes" (`special_homes.luau`): choose a plot on the map, walk in and decorate as at home, choose walls, roof and door,
+move the home, take it away. The game side is `special_homes_game.luau`.
+
+- **They cost no villager's place.** The save has eight player houses, all made, with owner -1 until a resident moves in.
+  Isabelle's is number 7, the twins' number 6. A home is that house with `HouseLevel` 8 (all rooms), an outside, and a structure
+  (id = number + 1) on the map. No owner is written and nothing is added to the save, so the game loads it without the mod:
+  the house stands, can be entered and is lit; only decorating inside is then not offered.
+- **The outside is what the ids say, not the level.** New houses have the tent's wall, roof and door (7, 4, 7). With those a
+  house of level 8 still looks like a tent. All styles of model names with `04` are for the full size. The `Order...` ids are
+  written too, so that nothing changes overnight.
+- **Decorating** is allowed by `House.isPlayersOwn` (0x2815598) alone. It says yes in these rooms.
+- **Walking against it**: `construction.reload()` shows the new house, but one walks through it. A stage change to `MainField`
+  (`homes_game.leave`) makes the collision, too.
+- **The plot** is 5 by 4 cells, as for a resident's tent, with a cell before the door: x odd and z even in half cells. Plants and
+  stones there go, as they do for the tent; furniture and dropped things block.
+- **New residents.** The game gives a tent the first player house that has no structure, so it passes these homes over. With
+  none left (six residents and both homes) it takes the tent from the pockets and puts it nowhere. So a resident without
+  a house then gets room at once: the twins' home goes first, then Isabelle's. That is done also when the app is switched off,
+  but not without the mod, nor in an online session: take a home away first if a seventh resident is to move in then.
+- **Nobody lives in them yet.** The people of a room are chosen by the game's NPC manager. What was found: an event action
+  makes any NPC at a place (0xbb0e60: a label, a kind, position and angle, then 0x201d110(manager, that, 0, 1); the manager is at
+  +0x175a0 of what 0x4ab3968 leads to). Not tried in a house, nor what they would do and say there, nor keeping them out
+  of the shop and the office meanwhile.

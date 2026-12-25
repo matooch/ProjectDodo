@@ -39,6 +39,21 @@ function buy.money(me)
     return me:bells() + me:savings()
 end
 
+-- Takes `total` from the wallet first and then the savings: false when they do not have it
+function buy.pay(me, total)
+    if total > buy.money(me) then
+        return false
+    end
+    local fromWallet = math.min(total, me:bells())
+    if fromWallet > 0 then
+        me:addBells(-fromWallet)
+    end
+    if total > fromWallet then
+        me:addSavings(fromWallet - total)
+    end
+    return true
+end
+
 -- Buys `count` for `each` Bells, the wallet first, then savings. Only what arrived is paid for.
 -- Returns how many went to the pockets, to storage, and what was paid
 function buy.purchase(me, item, count, each, listed)
@@ -51,13 +66,7 @@ function buy.purchase(me, item, count, each, listed)
     local pockets, stored = buy.deliver(me, item, count)
     local paid = (pockets + stored) * each
     if paid > 0 then
-        local fromWallet = math.min(paid, me:bells())
-        if fromWallet > 0 then
-            me:addBells(-fromWallet)
-        end
-        if paid > fromWallet then
-            me:addSavings(fromWallet - paid)
-        end
+        buy.pay(me, paid)
     end
     if listed and pockets + stored > 0 then
         buy.collect(me, item)

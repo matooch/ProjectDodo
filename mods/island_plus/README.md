@@ -40,7 +40,7 @@ Island Plus is a pack of quality-of-life changes for your island. It adds phone 
 | Crafting | Craft many of one item at once. | At a workbench: press **minus** at the recipe list, then leave the list. In a crafting screen, **X** makes all. | Kitchen recipes are not in the list. Up to 99 at once. |
 | Able Sisters | Buy many clothes at once with a basket. | In the fitting room: **minus** adds to the basket, and **X** asks for the basket, which opens once you are out of the room. In the basket, **X** buys all and **A** takes a thing out. | Up to 40 items of 10 kinds. The basket is not saved. |
 | Storage | One button puts everything in your pockets away into the storage, so you can go and drop things off. | In the storage of your own home, wherever you open it from: press **minus**. The button says how many went away and how many stayed. | Tools stay in the pockets. What you hold or wear, and what may not be stored, stays too. |
-| Island decorating | Move many placed things at once, and copy furniture for free. | The **Decorating** app in your phone. | Only outside, on your island. |
+| Island decorating | Move many placed things at once, and copy furniture, free or at its catalog price. | The **Decorating** app in your phone. | Only outside, on your island. |
 | Terrain editor | Change much of the island's land at once. | The **Terrain** app in your phone. | Only outside, on your island. |
 
 ## Settings
@@ -89,6 +89,7 @@ Press **F1**, open the **Mods** page, and pick **Island Plus**.
 | Island decorating | An app in the phone: move many things at once. | On |
 | Plants and stones too | The editor also moves what grows there. | Off |
 | Copy furniture | Copies cost nothing. | On |
+| Copies cost their price | A copy costs what the Catalog app asks for it. Undoing gives the bells back. | Off |
 | Steps to undo (decorating) | How many decorating steps you can undo. | 50 |
 | Terrain editor | An app in the phone: change much of the island at once. | On |
 | Highest level | Of cliffs made in the editor. | 3 |

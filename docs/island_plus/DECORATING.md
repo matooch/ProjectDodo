@@ -56,5 +56,8 @@ for other parts of the save that keep such notes too.
 - Nothing can be put on the beach: the field's flags are the same there as in the sea. What lies there can be taken.
 - Nor within 3 cells of a home's middle, 4 of another building's, on the plaza, or where a person stands. Mailboxes stay.
 - Plants, trees and stones only move when that is on (in the menu or the settings). They are never copied nor stored.
-- Copies of furniture cost nothing; the setting "Copy furniture" turns copying off.
+- Copies of furniture cost nothing; the setting "Copy furniture" turns copying off. With "Copies cost their price" on, a copy costs
+  the catalog price of each piece, taken from the wallet first and then the savings: nothing is copied when the bells do not suffice,
+  and the toast says how many more are needed. The undo gives the bells back, and the redo takes them again, refused when they do not
+  suffice. The setting "Everything is free" in the catalog app does not change this: the copies are paid for.
 - A direction is the two low bits of the item's third byte: 0 south, 1 east, 2 north, 3 west.

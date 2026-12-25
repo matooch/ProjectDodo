@@ -1,4 +1,5 @@
--- The decorating editor's rules: which things a selection takes, turning a group, and whether a group fits somewhere. Pure.
+-- The decorating editor's rules: which things a selection takes, turning a group, whether a group fits somewhere, and what a
+-- copy costs. Pure.
 --
 -- Everything is in half cells: two of the items' cells (5 a side) to one of the land's, x to the east and z to the south.
 -- A thing: { x, z, layer, areas, dir, turns, ... }
@@ -184,6 +185,20 @@ function edit.fits(world, away, add)
         end
     end
     return next(bad) == nil, why, bad
+end
+
+-- What a copy of `pieces` costs: the Bells of all of them added, and how many more are missing (0 when there is enough).
+-- `price` gives one piece's price, nil when the list does not know it; then nil and the piece's name come back.
+function edit.cost(pieces, price, money)
+    local total = 0
+    for _, piece in pieces do
+        local each = price(piece.id)
+        if not each then
+            return nil, piece.name
+        end
+        total += each
+    end
+    return total, math.max(total - money, 0)
 end
 
 return edit

@@ -6,14 +6,14 @@ and restarted, and nothing was lost or doubled. The gate shows that it can be bu
 
 | Part of the gate | Result |
 |---|---|
-| 1. Stable turns | **Go.** 30 minutes, no hang, memory flat |
+| 1. Stable turns | **Go.** 30 minutes, no hang, memory nearly flat |
 | 2. Joining again | **Go, with a rule:** never split or join while anything is in progress. Storage and decorating not tried |
 | 3. A door while the other plays | **Go.** The other player stands still for 0.5 to 0.8 seconds at each door |
 | 4. Sound | **Go by the numbers.** Nobody has listened to it |
 
 Still against it: one graphics fault without an explanation, and wrong letters in texts (see "What is still wrong").
 
-The user accepted this for the study: it is one running program, but it holds **two whole states of the game** and swaps them each
+One thing the user must judge before it is built: this is one running program, but it holds **two whole states of the game** and swaps them each
 frame. It is not two linked copies talking to each other, yet it is not one island with a room open in it either.
 
 All addresses are main 3.0.3. "Seen" was run and looked at; "read" is from code; "guess" is neither.
@@ -72,8 +72,8 @@ while apart. In these runs both places had the **same resident** as main player.
 
 ### 1. Stable turns
 
-Seen: 30 minutes at the 120 fps game with both players walking, about 176,000 turns. No hang, no crash; I ended it myself.
-Memory went from 5.95 to 6.16 GB, nearly all of it in the first ten minutes.
+Seen: 30 minutes at the 120 fps game with both players walking, about 180,000 turns. No hang, no crash; I ended it myself.
+Memory was at 6.09 GB after five minutes and at 6.16 after thirty: about 3 MB a minute, not explained, against 145 MB a second before.
 Both places had the same resident. A second test game ran for much of the time.
 
 - 120 turns a second while one was in the shop. Later both were on the island and it was 104 on average.
@@ -103,11 +103,12 @@ Seen, two residents, on a copy of a two-player save:
 | Player 2 walked into the Resident Services tent, sold 12 apples for 6,000 Bells, bought a bucket for 1,000 | 5,000 Bells, the bucket, no apples |
 | Player 1 dropped 9 branches on the island during that talk | Not in the pockets; 9 on the ground, and could be picked up |
 
-The apples and branches were given by a script; the trades and the drop were the game's own. An earlier run gave the same result.
+The apples and branches were given by a script; the trades and the drop were the game's own. An earlier run, with a dropped hat
+and an item given to player 2 but no trade, also lost nothing.
 
 - **What survives:** the state on the island. The save is one for both, so pockets and Bells need no carrying over.
 - **The rule:** one split was made by accident during a villager's talk. The talk then went on in both places, and one
-  gift was given twice. So: no split and no join while a talk, menu or animation is running.
+  gift was given twice (two hats in the pockets). So: no split and no join while a talk, menu or animation is running.
 - **Not nice yet:** calling goes through the phone and a loading picture, and puts both on the plaza. A feature needs its own
   way, which is not written. Ending the session also put player 1 in front of their tent.
 - **Not tried:** storage, decorating, both changing the island itself, saving while apart, a new day while apart.

@@ -14,6 +14,21 @@ sell what it makes, make goods out of other goods, buy seeds that grow only in t
 
 So growing, making and selling are there. Missing are **reasons**: demand, chains worth building, a season's plan, and help.
 
+## Decided
+
+- **Beside the normal game:** worth it, never needed. The shop and all else pay as before.
+- **A mod of its own,** `mods/production/`, that works without Island Plus, and also together with it.
+
+What that asks of it:
+
+- It uses only the mod API (`modkit/`) and files of its own: nothing from `mods/island_plus/`, no change of the runtime.
+- Growth, workshops and orders count in days of the game and parts of a day, never in minutes. So it plays the same with the
+  normal clock, where a workshop is ready in some hours, and with Island Plus's day of 20 minutes.
+- A season is what the game's date says. In the normal game it lasts three months, so seeds then change rarely, and the orders
+  bring the variety; with Island Plus's year of 20 days it lasts five.
+- Prices are shown in full before a sale, so that Island Plus's own prices and loans and these do not surprise anyone together.
+- To test each part twice: alone, and with Island Plus.
+
 ## The loop
 
 1. Morning: the **order board** says what is wanted and what is paid.
@@ -34,7 +49,7 @@ So growing, making and selling are there. Missing are **reasons**: demand, chain
 | **6. Prices that move** | What is sold a lot pays less for some days | A price at the sale, as the mod does for turnips | Small |
 | **7. New goods** | Things the game does not have, as cheese or wine | Needs new pictures, models and texts. **Not proposed**; there are enough food items to stand for them | Large |
 
-With 20 minutes a day a harvest takes about an hour of play, and a season five days: two harvests a season, one of a slow crop.
+With Island Plus's 20 minutes a day a harvest takes about an hour of play, and a season five days: two harvests a season, one of a slow crop.
 
 ## Proposed order
 
@@ -43,10 +58,8 @@ a switch of its own, and off means the game as it is.
 
 ## To decide
 
-1. **How much of it?** a) beside the normal game, worth it but never needed *(proposed)*; b) the main way to earn: the shop pays less for
-   everything else; c) a hard mode with taxes or rent.
-2. **Seasons:** a) out of season nothing is sold and nothing grows on *(proposed)*; b) it grows, but slowly; c) crops die at the change of
+1. **Seasons:** a) out of season nothing is sold and nothing grows on *(proposed)*; b) it grows, but slowly; c) crops die at the change of
    season, as in Stardew Valley.
-3. **Helpers:** a) one job a day for each villager, the wage in bells *(proposed)*; b) free, by friendship; c) only invited ones.
-4. **For two players:** a) one island, one order board, each their own money *(proposed)*; b) a common purse for the farm.
-5. **Where are workshops?** a) any place, outside and at home *(proposed)*; b) only on a plot of land for it.
+2. **Helpers:** a) one job a day for each villager, the wage in bells *(proposed)*; b) free, by friendship; c) only invited ones.
+3. **For two players:** a) one island, one order board, each their own money *(proposed)*; b) a common purse for the farm.
+4. **Where are workshops?** a) any place, outside and at home *(proposed)*; b) only on a plot of land for it.

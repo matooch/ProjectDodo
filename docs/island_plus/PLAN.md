@@ -4,7 +4,8 @@
 [BRIEFS.md](BRIEFS.md). Names and addresses come from the repo's 3.0.3 type maps, and what a function does is often
 inferred from its name. What has been tried in the running game is written in [DECORATING.md](DECORATING.md),
 [HOMES.md](HOMES.md), [PLAZA_AIRPORT.md](PLAZA_AIRPORT.md) and [SPLIT_SCREEN.md](SPLIT_SCREEN.md). Section 9 lists what
-is written. Two proposals wait for a decision: [PLAYER_TWO.md](PLAYER_TWO.md) and [PRODUCTION.md](PRODUCTION.md).
+is written. A mod of its own for farming and production is proposed in [PRODUCTION.md](PRODUCTION.md); player 2 as a full
+player goes on with two places at once, on the branch `ip/two-places`.
 
 ## 1. Blockers
 

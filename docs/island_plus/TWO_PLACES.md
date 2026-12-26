@@ -336,15 +336,28 @@ storage and decorating too (third gate).
 at first (25 December 2026), then asked for more: player 2 should play their own game, with their own pockets and
 conversations, and that as a part of this branch (26 December 2026).
 
-So together, too, player 2 gets as much of it as one place allows:
+**Both in a menu or talk at the same moment, also side by side,** is wanted (26 December 2026). One place cannot do it: the game has
+one leader, one set of pockets on the screen and one conversation at a time. Two places can, so they are to part **where they stand**:
 
-| | What player 2 gets | How |
-|---|---|---|
-| **Finds of their own** | What they pick up, catch, dig up or shake down goes to their own pockets, and to the box in Resident Services only when those are full | Find where a follower's find is sent to the box, and offer it to that resident's pockets first |
-| **Leader by button** | Pockets, phone or talk open for them when they press the button; player 1 walks on as the follower | The game's own change of leader, without its scene, then the press is passed on. It waits while the leader is in a menu or talk |
+1. Both walk about in one place, as now. Player 2 presses the button for pockets or phone, or talks to somebody.
+2. The place is copied on the spot, and the screen shows two halves. In the copy player 2 is the leader, at the same spot, and what they pressed
+   opens there. Player 1 goes on in the other half and can open what they like. A few steps apart or an island apart makes no difference.
+3. When player 2 is done and both are free, they are joined where they stand. If they are far apart by then, the halves simply stay.
 
-Both in a menu or talk at the same moment needs two places. Staying in two places also side by side is not proposed: each would
-see villagers and fish of their own, and the other player only as a figure that has to be drawn into the picture.
+| What it needs | State |
+|---|---|
+| A copy in about 0.2 s, a join in about 0.02 s | Seen, with player 2 going through a door |
+| Player 2 leads the copy **without a change of place** | Not tried, and the main risk: until now their place was loaded anew. The game does change leaders by itself |
+| The press is passed on, so that it need not be pressed twice | Not tried |
+| Menus and talks inside a half | They are up to about 80% of the picture's width and a half has 50%, so they are drawn smaller in the half, by about a third. Not tried |
+| Both talk to the same villager | A rule: whoever comes second waits, as the villager is in both places |
+| Both take one item, or see what the other just put down | As in the third gate; short menus and a join after each keep it small |
+| The other player in one's half while apart side by side | Not there, for as long as the menu is open |
+
+Where it does not work the ground is the same as before: player 2 follows.
+
+**Finds of their own** comes besides: what player 2 picks up, catches, digs up or shakes down while together goes to their own pockets, and
+to the box in Resident Services only when those are full.
 
 What stays with player 1 throughout: visitors, going to other islands, saving and ending.
 
@@ -369,7 +382,7 @@ What stays with player 1 throughout: visitors, going to other islands, saving an
 
 ## The parts, in order
 
-The third gate is passed, and step 1 is shown in the probe. Steps 2 to 8 are not begun:
+The third gate is passed, and step 1 is shown in the probe. Steps 2 to 8 are not begun. The order is now 7, 2, 8, then 3 to 6:
 
 1. **Our own split and join**, without phone, loading picture or moving anybody, and only when nothing is in progress. **Shown in the probe**
    (see above); to be written properly together with step 2.
@@ -380,8 +393,8 @@ The third gate is passed, and step 1 is shown in the probe. Steps 2 to 8 are not
 6. **Every building**, with the staff, then the 30 minutes of the brief. *Risk: medium.*
 7. **Finds of player 2's own** while together. It does not need the steps before. Check: full pockets, a restart, the counts of both.
    *Risk: low to medium.*
-8. **Leader by button** while together. It does not need the steps before either. Check: the leader in a talk, and that views, clock, map and
-   phone sign follow. *Risk: medium.*
+8. **Parting where they stand**, as above. It needs step 2. First a test in the probe whether player 2 can lead the copy on the spot: that decides
+   whether the rest is built. Then menus in a half. *Risk: high until that test.*
 
 For information: fewer buildings would not make this much smaller, since most of this is needed for the first one already.
 

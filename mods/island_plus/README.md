@@ -72,7 +72,7 @@ Press **F1**, open the **Mods** page, and pick **Island Plus**.
 | Catalog app | A phone app that sells every item in every colour. | On |
 | Everything is free | Catalog items cost nothing. | Off |
 | Bank app | Loans, starter bells and Miles, in the phone. | On |
-| Starter bells | Paid once per island; 0 for none. | 500,000 |
+| Starter Bells | Paid once per island; 0 for none. | 500,000 |
 | Starter Miles | Nook Miles, once per resident. Raise it later to get the difference; 0 for none. | 10,000 |
 | Ticket app | A phone app that buys several Nook Miles Tickets at once. | On |
 | Choose the camper | A NookPhone app to pick who comes to the campsite. A change needs a restart. | On |
@@ -124,7 +124,7 @@ Two residents can play on one island together, in the game's own couch co-op. By
 With `video.split_screen = 1` in the game's `config.ini`, each of you has a view of your own while you are apart, and one picture while you are near. It is off by default, and only the game's 3.0.3 does it.
 
 - Only two views: a third or fourth player has none.
-- The clock, the map and the phone sign sit in the corners, which two views cut off.
+- With two views each has a clock and a map of its own; the phone sign is player 1's.
 - Leave temporal antialiasing, upscaling and frame generation off: they use the frame before, which is the other player's.
 - The game keeps its speed when frames are late, with `video.keep_speed` (on with a SpeedFix): it steps on without drawing until it has caught up, which in split screen was 99.8% of the speed where it was 86% ([docs/FPS120.md](../../docs/FPS120.md)).
 

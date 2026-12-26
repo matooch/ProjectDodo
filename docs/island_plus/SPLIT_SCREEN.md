@@ -62,17 +62,20 @@ Milliseconds are processor time for each frame, of 8.3. So each player gets 60 p
 millisecond on the main thread, and two worker threads go from about 1 ms to 2 or 3. The highest possible rate was not found:
 the display's tick holds the game at 120. Built-in Radeon: 34 to 44 frames a second in the 120 fps game, 30 in the 30 fps one.
 
-## The clock, the map and the phone sign
+## Each player's signs
 
-They look and sit as in one picture, over both halves, and come and go as the game has it: when the main player stands still.
-What the second player does makes no difference.
+Each half has a set of its own, inside its own edges: the clock at the left, the map at the right, and what the game shows in the
+middle (the name of a place, a message of a mod) in the middle of the half. The phone sign is the main player's only, as the other
+has no phone. They come and go as the game has it: when the main player stands still.
 
-- The game draws its UI over the finished scene, after the tonemap. `split_before_ui` runs in between: it lays the newest scene of
-  both views under the corners where the signs go (`kBands`), so the game itself draws and fades them over both, in every frame.
-- Outside those corners the UI belongs to a view (the marker over the main player, a name over a head) and is shown with it.
-- The scene is linear RGB10A2 and the window's picture encoded RGBA8, so there is a kept picture of each. While a view slides, what was
-  under its corners is taken from the first and encoded.
-- Something tied to a place in the world that comes under a corner can flicker there, as each view has it elsewhere. Not seen yet.
+- The game draws its UI over the finished scene, after the tonemap, for the whole width. A half is the middle of the frame, so what
+  sits in the frame's corners (`kCorners`) is put into the half's. The scene has to go with it: `split_before_ui` runs in between and
+  lays what is seen in the half's corners under those of the frame.
+- While the picture parts, a sign that was there stays, and the one that is new comes from under the line.
+- The other half's signs are shown again when its turn comes: 60 times a second in the 120 fps game.
+- Both maps are the same, and the marker on them is where the game puts it.
+- Coming out of a menu or through a door, the picture parts half a second later. Without that, player 2's place was seen for a moment
+  in the wipe at a door.
 
 ## Not done, or not known
 

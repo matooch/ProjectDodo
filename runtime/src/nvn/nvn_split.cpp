@@ -151,7 +151,11 @@ bool follow(uint64_t camera, Vec pos, Vec at, bool advance) {
     const Vec d = who[1] - who[0];
     const float away = std::sqrt(d.x * d.x + d.z * d.z);
     g_far = g_far ? away >= distance_setting("video.split_join", 70) : away > distance_setting("video.split_apart", 95);
-    const bool two = g_far && walks && !message_up();
+    // On the way through a door the camera walks for a moment more, and stands still in the wipe with what it saw last
+    static std::chrono::steady_clock::time_point stood;
+    if (!walks) stood = std::chrono::steady_clock::now();
+    const bool settled = g_apart || std::chrono::steady_clock::now() - stood > std::chrono::milliseconds(500);
+    const bool two = g_far && walks && settled && !message_up();
     Change& c = g_change;
     if (!g_apart) {
         if (!two) return false;
@@ -207,6 +211,7 @@ void view_now(int v, Vec& pos, Vec& at, SplitMark& mark) {
     const float width = mark.right ? 1 - mark.line : mark.line;
     mark.from = mix(mark.right ? 0.5f : 0.0f, 0.5f - width / 2, apart);
     mark.gap = std::min(apart, 1 - wide);
+    mark.apart = apart, mark.main = v == 0;
 }
 
 bool tracing() {
@@ -341,7 +346,7 @@ struct Both {
     bool kept = false, blackened = false;
 };
 Both g_shown;  // as shown, in the window's format
-Both g_scene;  // before the game draws its UI, in the scene's format
+Both g_scene;  // one view before the game draws its UI, in the scene's format
 
 // The scene is kept in linear light, the window's picture encoded in an RGBA8 one: ours is its sRGB variant, the same for copies,
 // and `convert` encodes what it writes. (With HDR both are linear RGBA16F.)
@@ -388,23 +393,17 @@ void copy(VkCommandBuffer cb, GpuImage& from, GpuImage& to, int32_t from_x, int3
                      1, &r);
 }
 
-// The same place of a picture in another format
-void convert(VkCommandBuffer cb, GpuImage& from, GpuImage& to, int32_t x, int32_t y, int32_t w, int32_t h) {
-    transition(cb, from, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
-    transition(cb, to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-    VkImageBlit r{};
-    r.srcSubresource = r.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    r.srcOffsets[0] = r.dstOffsets[0] = {x, y, 0}, r.srcOffsets[1] = r.dstOffsets[1] = {x + w, y + h, 1};
-    p_vkCmdBlitImage(cb, from.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                     1, &r, VK_FILTER_NEAREST);
-}
-
-// The game's signs over the whole width: the phone, the clock, Bells and miles, the map. Between left and right a band is
-// the views' own (a player's marker, words over a head). Parts of the picture.
-struct Band {
-    float top, bottom, left, right;
+// The game's signs in the corners of the whole width, as parts of the picture. A view is only as wide as its half, so each has
+// its own set in its own corners; between them it has what the game shows in the middle.
+struct Corner {
+    float left, right, top, bottom;
+    bool at_right;  // of the picture
+    bool phone;     // only the main player has one
 };
-constexpr Band kBands[] = {{0, 0.2f, 0.24f, 0.84f}, {0.2f, 0.66f, 0, 1}, {0.66f, 0.78f, 0, 0.76f}, {0.78f, 1, 0.245f, 0.76f}};
+constexpr Corner kCorners[] = {{0, 0.1f, 0, 0.18f, false, true},      // the phone sign
+                               {0.93f, 1, 0, 0.1f, true, false},      // while it saves
+                               {0, 0.245f, 0.78f, 1, false, false},   // the clock
+                               {0.76f, 1, 0.66f, 1, true, false}};    // the map
 int32_t part(float of, uint32_t size) { return int32_t(std::lround(of * float(size))); }
 
 SplitMark g_replayed;  // of the submit being replayed
@@ -429,8 +428,34 @@ bool ready(VkCommandBuffer cb, Both& b, const GpuImage& src) {
     return true;
 }
 
-// The view's part of `src` into the picture of both, and the line between them. `middle`: without the signs' corners.
-void put_view(VkCommandBuffer cb, Both& both, GpuImage& src, const SplitMark& m, bool middle) {
+struct Span {
+    int32_t from, to;  // where the view's half begins, in the frame and in the picture of both
+    int32_t w;
+};
+Span span_of(const SplitMark& m, int32_t width) {
+    const int32_t line = std::clamp(part(m.line, uint32_t(width)), 0, width);
+    return {std::clamp(part(m.from, uint32_t(width)), 0, width), m.right ? line : 0, m.right ? width - line : line};
+}
+
+// f(x, y, w, h, half): for each corner the view has, where the game draws it and where that is in the view's half. The corners
+// of one picture stay as it parts; the others come from under the line, and a phone sign that is not the view's goes there.
+template <class F> void each_corner(const SplitMark& m, uint32_t width, uint32_t height, F f) {
+    const Span view = span_of(m, int32_t(width));
+    for (const Corner& c : kCorners) {
+        const bool own = !c.phone || m.main, was = c.at_right == m.right;
+        if (!own && !was) continue;
+        const float hidden = !own ? m.apart : was ? 0 : 1 - m.apart;
+        if (hidden >= 1) continue;
+        const int32_t left = part(c.left, width), w = part(c.right, width) - left, y = part(c.top, height);
+        const int32_t aside = int32_t(std::lround(hidden * float(c.at_right ? int32_t(width) - left : left + w)));
+        const int32_t half = c.at_right ? view.w - (int32_t(width) - left) + aside : left - aside;
+        const int32_t skip = std::max(0, -half), end = std::min(w, view.w - half);
+        if (end > skip) f(left + skip, y, end - skip, part(c.bottom, height) - y, half + skip);
+    }
+}
+
+// The view's half of `src` into the picture of both, and the line between them
+void put_view(VkCommandBuffer cb, Both& both, GpuImage& src, const SplitMark& m) {
     const int32_t width = int32_t(src.width);
     const auto put = [&](GpuImage& from, int32_t from_x, int32_t to_x, int32_t w, int32_t y, int32_t h) {
         w = std::min({w, width - to_x, int32_t(from.width) - from_x});
@@ -441,24 +466,14 @@ void put_view(VkCommandBuffer cb, Both& both, GpuImage& src, const SplitMark& m,
     // One picture until now: it is still there where the other view's first one is to come
     if (!both.kept) put(src, 0, 0, width, 0, 0);
     both.kept = true;
-    const int32_t line = std::clamp(part(m.line, src.width), 0, width), from = std::clamp(part(m.from, src.width), 0, width);
-    const int32_t to_x = m.right ? line : 0, w = m.right ? width - line : line;
-    if (!middle) put(src, from, to_x, w, 0, 0);
-    else
-        for (const Band& b : kBands) {
-            const int32_t end = std::min(from + w, width), y = part(b.top, src.height), h = part(b.bottom, src.height) - y;
-            const int32_t left = std::clamp(part(b.left, src.width), from, end), right = std::clamp(part(b.right, src.width), left, end);
-            put(src, left, to_x + left - from, right - left, y, h);
-            // What is under the signs comes from the picture without them: a view that slides has it elsewhere
-            const auto under = [&](int32_t x, int32_t to) {
-                if (to <= x) return;
-                transition(cb, both.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
-                convert(cb, g_scene.image, both.image, to_x + x - from, y, to - x, h);
-            };
-            under(from, left), under(right, end);
-        }
+    const Span view = span_of(m, width);
+    put(src, view.from, view.to, view.w, 0, 0);
+    if (g_under)
+        each_corner(m, src.width, src.height, [&](int32_t x, int32_t y, int32_t w, int32_t h, int32_t half) {
+            put(src, x, view.to + half, w, y, h);
+        });
     if (const int32_t gap = int32_t(std::lround(m.gap * float(std::max(1u, src.width / 960)))); gap > 0) {
-        const int32_t left = std::max(0, line - gap);
+        const int32_t line = m.right ? view.to : view.w, left = std::max(0, line - gap);
         put(both.black, 0, left, line + gap - left, 0, 0);
     }
 }
@@ -480,19 +495,14 @@ SplitMark split_present() {
 }
 
 bool split_marked(const SplitMark& m) {
-    if (!m.split) g_shown.kept = g_scene.kept = g_under = false;
+    if (!m.split) g_shown.kept = g_under = false;
     return m.split;
 }
 
 void split_compose(VkCommandBuffer cb, GpuImage& src, const SplitMark& m) {
     if (src.layout == VK_IMAGE_LAYOUT_UNDEFINED || !ready(cb, g_shown, src)) return;
-    // The corners of `src` are finished already when split_before_ui saw this frame: both views with the game's signs on
-    // them. The view's own copy goes without its corners, as those signs would slide along with it.
-    put_view(cb, g_shown, src, m, g_under);
-    for (const Band& b : kBands) {
-        const int32_t x = g_under ? part(b.left, src.width) : 0, to = g_under ? part(b.right, src.width) : int32_t(src.width);
-        copy(cb, g_shown.image, src, x, x, uint32_t(to - x), part(b.top, src.height), part(b.bottom, src.height) - part(b.top, src.height));
-    }
+    put_view(cb, g_shown, src, m);
+    copy(cb, g_shown.image, src, 0, 0, src.width);
     g_under = false;
 }
 
@@ -507,14 +517,12 @@ bool split_scene_done(const std::string& fs) {
 void split_before_ui(VkCommandBuffer cb, GpuImage& screen) {
     const VkImageLayout was = screen.layout;
     if (!ready(cb, g_scene, screen)) return;
-    put_view(cb, g_scene, screen, g_replayed, false);
-    const int32_t width = int32_t(screen.width);
-    for (const Band& b : kBands) {
-        const int32_t y = part(b.top, screen.height), h = part(b.bottom, screen.height) - y;
-        const int32_t left = part(b.left, screen.width), right = part(b.right, screen.width);
-        if (left > 0) copy(cb, g_scene.image, screen, 0, 0, uint32_t(left), y, h);
-        if (right < width) copy(cb, g_scene.image, screen, right, right, uint32_t(width - right), y, h);
-    }
+    copy(cb, screen, g_scene.image, 0, 0, screen.width);
+    const int32_t from = span_of(g_replayed, int32_t(screen.width)).from;
+    each_corner(g_replayed, screen.width, screen.height, [&](int32_t x, int32_t y, int32_t w, int32_t h, int32_t half) {
+        w = std::min(w, int32_t(screen.width) - from - half);
+        if (w > 0 && from + half != x) copy(cb, g_scene.image, screen, from + half, x, uint32_t(w), y, h);
+    });
     transition(cb, screen, was == VK_IMAGE_LAYOUT_UNDEFINED ? VK_IMAGE_LAYOUT_GENERAL : was);
     g_under = true;
 }

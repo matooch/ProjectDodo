@@ -52,6 +52,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR OR (NX_TESTS AND NOT ANDRO
     add_executable(modkit_test tests/modkit_test.cpp)
     target_link_libraries(modkit_test PRIVATE modkit)
     modkit_embed(modkit_test modkit_libs.h "struct=${CMAKE_CURRENT_SOURCE_DIR}/lib/struct.luau"
+        "shared=${CMAKE_CURRENT_SOURCE_DIR}/lib/shared.luau"
         "test/_inner=${CMAKE_CURRENT_SOURCE_DIR}/tests/libs/inner.luau"
         "test/outer=${CMAKE_CURRENT_SOURCE_DIR}/tests/libs/outer.luau")
     add_test(NAME modkit COMMAND modkit_test)

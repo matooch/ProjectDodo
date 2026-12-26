@@ -18,16 +18,20 @@ So growing, making and selling are there. Missing are **reasons**: demand, chain
 
 - **Beside the normal game:** worth it, never needed. The shop and all else pay as before.
 - **A mod of its own,** `mods/production/`, that works without Island Plus, and also together with it.
+- **What villagers collect** goes where the player says, for each job or for all: into a **collection chest** of its own, to look
+  through and take from, or **sold at once** to Timmy and Tommy, with one line in the evening on what was sold and for how much.
+  The chest is the start; when it is full, the rest is sold, so that nothing is lost. Sold at once pays the shop's price of the day,
+  less than an order does.
 
 What that asks of it:
 
 - It uses only the mod API (`modkit/`) and files of its own: nothing from `mods/island_plus/`, no change of the runtime.
 - Growth, workshops and orders count in days of the game and parts of a day, never in minutes. So it plays the same with the
-  normal clock, where a workshop is ready in some hours, and with Island Plus's day of 20 minutes.
+  normal clock, where a workshop is ready in some hours, and with the 20 minutes of Short Days (`mods/short_days`).
 - A season is what the game's date says. In the normal game it lasts three months, so seeds then change rarely, and the orders
-  bring the variety; with Island Plus's year of 20 days it lasts five.
+  bring the variety; with Short Days' year of 20 days it lasts five.
 - Prices are shown in full before a sale, so that Island Plus's own prices and loans and these do not surprise anyone together.
-- To test each part twice: alone, and with Island Plus.
+- To test each part alone, with Short Days, and with Island Plus too.
 
 ## The loop
 
@@ -49,7 +53,7 @@ What that asks of it:
 | **6. Prices that move** | What is sold a lot pays less for some days | A price at the sale, as the mod does for turnips | Small |
 | **7. New goods** | Things the game does not have, as cheese or wine | Needs new pictures, models and texts. **Not proposed**; there are enough food items to stand for them | Large |
 
-With Island Plus's 20 minutes a day a harvest takes about an hour of play, and a season five days: two harvests a season, one of a slow crop.
+With Short Days' 20 minutes a day a harvest takes about an hour of play, and a season five days: two harvests a season, one of a slow crop.
 
 ## Proposed order
 

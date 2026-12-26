@@ -6,7 +6,7 @@ local clock = require("./clock")
 local rules = require("./at_home_rules")
 
 local SLOT = 6 -- the twins' home
-local SHOP = 0 -- Nook's Cranny in clock's table of hours
+local SHOP = 0 -- Nook's Cranny in Short Days' table of hours
 local STRING, HOURS_NAME = 0x4ab2020, 0xd0 -- where the vtable of the game's string is; the name in the question for a shop's hours
 
 local types = acnh.define({
@@ -32,8 +32,16 @@ return {
         { "twins_home", true, name = "Timmy and Tommy at home", info = "Once they have one: Nook's Cranny closes at night" },
     },
     setup = function(ctx)
-        clock.mayClose(SHOP, function()
-            return atHome.stands(SLOT) and ctx.settings.twins_home and ctx.active()
+        clock.with(function(days)
+            days.mayClose(SHOP, function()
+                return atHome.stands(SLOT) and ctx.settings.twins_home and ctx.active()
+            end)
+        end)
+        game.onUnload(function()
+            local days = clock.now()
+            if days then
+                days.mayClose(SHOP, nil)
+            end
         end)
         atHome.add(ctx, {
             slot = SLOT,

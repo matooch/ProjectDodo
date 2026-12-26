@@ -171,12 +171,11 @@ is what the file says of itself.
 | File | What it is |
 |---|---|
 | `bank.luau` | The bank (S8): starter bells once, and loans (D9, D10), in a phone app. The ledger is the mod's own, not the house's loan |
-| `calendar.luau` | A year of 20 days, five in each season: at 5 AM the island goes to the next of them. The four holidays stay, birthdays do, each night counts as one |
 | `camper.luau` | Choose who is at the campsite, from every villager, without amiibo. An app in the NookPhone; the tent goes up at once |
 | `catalog.luau` | A phone app that sells every item in every colour: categories, search, variants and a quantity |
 | `catalog_index.luau` | The catalog's list of what there is to buy, built from the game's tables, a few milliseconds a frame |
 | `catalog_buy.luau` | Handing items over (the pockets first, then the home's storage) and paying for what arrived. Shared with orders |
-| `clock.luau` | A day in 20 minutes, 14 of them daytime. The island's time is the mod's (`game.clock`), kept with the save, still while the game is closed, in menus, conversations and decorating; shops never close |
+| `clock.luau` | The clock of the mod Short Days (`mods/short_days`: a day in 20 minutes, a year of 20 days), for the bed and the twins' shop. It hands that mod what it wants through `@shared` |
 | `construction.luau` | Building without waiting for tomorrow (O2), by the game's own overnight steps for that one entry, then the island loaded again the same day |
 | `crafting.luau` | Craft many at once, and several things in one go, from the workbench's list of recipes. Materials from the pockets, then the storage |
 | `decorating.luau` | The overview editor of what lies and stands on the island (O6): select many things on a map from above, then move, turn, copy or store them at once. Each batch is one step to undo |

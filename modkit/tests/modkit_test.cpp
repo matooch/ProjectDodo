@@ -80,6 +80,27 @@ int main() {
     g_mods = std::filesystem::temp_directory_path() / "modkit_test";
     std::filesystem::remove_all(g_mods);
 
+    // One mod asks before the other is there, and hears of it again when that is loaded again
+    write_file("asks/main.luau", R"lua(
+        local shared = require("@shared")
+        assert(shared.of("numbers") == nil)
+        local heard = 0
+        game.onUnload(shared.with("numbers", function(numbers)
+            heard += 1
+            print("heard", heard, numbers.two(), shared.of("numbers") == numbers)
+        end))
+    )lua");
+    write_file("offers/main.luau", R"lua(
+        local shared = require("@shared")
+        shared.offer("numbers", { two = function() return 2 end })
+        game.onUnload(function() shared.offer("numbers", nil) end)
+    )lua");
+    write_file("late/main.luau", R"lua(
+        local heard
+        require("@shared").with("numbers", function(numbers) heard = numbers.two() end)()
+        assert(heard == 2)
+    )lua");
+
     write_file("good/main.luau", R"lua(
         assert(io == nil and os.execute == nil and loadstring == nil)
         assert(not pcall(function() string.x = 1 end), "globals are writable")
@@ -398,6 +419,8 @@ int main() {
     CHECK(!mk_load(s, "slow") && g_log.find("ran for too long") != g_log.npos);
     CHECK(mk_load(s, "second"));
     CHECK(mk_load(s, "clock") && clocked == "- curve 0 -  ");
+    CHECK(mk_load(s, "asks") && mk_load(s, "offers") && g_log.find("heard 1 2 true") != g_log.npos);
+    CHECK(mk_load(s, "offers") && g_log.find("heard 2 2 true") != g_log.npos && mk_load(s, "late"));
     CHECK(g_hooked.size() == 6);  // a callback, and two mods on one function share its slot
 
     auto hook = [&](int slot, uint64_t v, uint64_t* out) {

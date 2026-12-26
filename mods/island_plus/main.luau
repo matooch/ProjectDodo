@@ -17,7 +17,7 @@
 local gate = require("./gate")
 
 local FEATURES = {
-    "island_setup", "unlocks", "tools", "clock", "calendar", "catalog", "orders", "turnips", "bank", "tickets",
+    "island_setup", "unlocks", "tools", "catalog", "orders", "turnips", "bank", "tickets",
     "crafting", "island_look", "camper", "moveout", "tailor", "wardrobe", "storage", "redd", "construction", "structures",
     "residents", "decorating", "terrain", "homes", "special_homes",
     "twins_home", "isabelle_home", "fish", "room_cursor", "bed",
@@ -41,6 +41,17 @@ end
 
 local settings = game.settings(entries)
 gate.start(settings)
+
+-- Until 26 December 2026 the island's time was kept here
+if game.data.clock then
+    require("./features/clock").with(function(days)
+        local old = game.data.clock
+        if old then
+            days.adopt({ moment = old.moment, day = game.data.calendar and game.data.calendar.day })
+            game.data.clock, game.data.calendar = nil, nil
+        end
+    end)
+end
 
 local setupEntries = {}
 local ctx = {

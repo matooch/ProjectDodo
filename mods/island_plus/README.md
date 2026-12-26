@@ -10,15 +10,18 @@ Island Plus is a pack of quality-of-life changes for your island. It adds phone 
 2. Turn it on in the launcher's **Mods** window, or add this line to `config.ini`:
 
    ```ini
-   game.mods = island_plus
+   game.mods = island_plus, short_days
    ```
+
+   **Short Days** (`mods/short_days`, put it there too) is a mod of its own: days of 20 minutes and a year of 20 days.
+   Island Plus works without it, but is made for it, and we recommend it. **Rest until the morning** needs it.
 
 3. In the game, press **F1** and open the **Mods** page to change the mod's settings.
 
 Start a new island without Island Plus and turn it on when your first day is over: nothing of it happens before, the game
 cannot be saved on that day, and in one of our tests with the mod on the nap that ends it never stopped loading.
 
-On Linux, with a checkout of this repository that has built the game before, `tools/island_plus.sh build` does all this and
+On Linux, with a checkout of this repository that has built the game before, `tools/island_plus.sh build` does all this, with both mods, and
 `tools/island_plus.sh play` starts the game, a new island's first day without Island Plus. Its first lines say how.
 
 **Controllers** go by position, not by what is printed on the buttons: the right one is the game's A, the bottom one B, the top one X
@@ -31,9 +34,7 @@ the controller in your hands. **F1 > Controls** can change it.
 | --- | --- | --- | --- |
 | Island Setup | Asks about your island at the start: native fruit, airport colour, starter money and Miles. Opens by itself once. | The **Island Plus** app in your phone. It has a **Confirm** button and a **Close** button. | Only opens once on its own; open the app again any time. |
 | Island look | Sets your native fruit (Apple, Orange, Pear, Peach, Cherry) and the airport's colour (Blue, Yellow, Red, Green). | Choices on the Island Setup page. | One more colour value was left out: it crashed the island. |
-| A short day | A day lasts 20 minutes, 14 of them daytime. The island's time is the mod's: it is kept with the save, stands still while the game is closed, in menus, conversations and while decorating, and shops never close (Nook's Cranny does, once the twins have a home). | Nowhere; it just works. | The first day is in your own time. In an online session the day runs at its normal speed. |
-| Calendar | A year of 20 days, five in each season: at 5 AM the island goes to the next one. The four holidays stay, other events do not take place, birthdays do, and each night counts as one. | Nowhere; it just works. | Needs days of 20 minutes. At the end of the year the island goes back to 2027. |
-| Rest until the morning | One more answer when you lie in your bed: the game goes on at 6 AM of the next day, and with it comes all that a new day brings. | In your own bed at home: **Should I get some sleep?**, then **Rest until the morning.** | Only in your own bed at home. |
+| Rest until the morning | One more answer when you lie in your bed: the game goes on at 6 AM of the next day, and with it comes all that a new day brings. | In your own bed at home: **Should I get some sleep?**, then **Rest until the morning.** | Only in your own bed at home, and with Short Days. |
 | Catalog | Sells every item in every colour. Pants, socks and shoes are categories of their own. | The **Catalog** app in your phone. Buttons: **Colour -**, **Colour +**, **Pattern -**, **Pattern +**, **Buy**. Keys: **X** searches, **ZR** changes colour, **ZL** goes back a colour, **Y** shows more, **+** buys. | — |
 | Bank | Loans with a 10% fee, starter bells once per island, and starter Nook Miles once per resident. | The **Bank** app in your phone. Buttons: **Get starter Bells**, **Get starter Miles**, **Borrow (10% fee)**, **Repay**, **Withdraw savings**. | The loan is the mod's own; the house's loan story is untouched. |
 | Residents | Any villager moves in at once while fewer than ten live here, or stays as a guest who walks about by day. Their plot goes on the nearest clear ground, or a free plot is taken, and the night that builds their house is run for that house alone. | The **Residents** app in your phone. Pick a name, then **Move in**, **Be a guest**, **Send home** or **Cancel**. | Ten residents at most, and go outside first. A new house needs clear, flat ground near you. |
@@ -67,12 +68,6 @@ Press **F1**, open the **Mods** page, and pick **Island Plus**.
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Start now | Does not wait for the island's second day. | Off |
-| A day in 20 minutes | 14 of them daytime. Off: the clock you chose in Game. | On |
-| Time waits for you | It stands still in menus, conversations and while decorating. | On |
-| Shops never close | Nook's Cranny and the Able Sisters. Nook's Cranny closes at night while the twins have a home. | On |
-| A year of 20 days | Five days in each season, and at 5 AM the island goes to the next one. Needs days of 20 minutes. | On |
-| Birthdays on played days | A villager's birthday is on the nearest played day; yours is played as it is. | On |
-| Quiet mornings | The morning announcement says nothing, except on the four holidays. | On |
 | Rest until the morning | One more answer in your bed: on to 6 AM of the next day. | On |
 | Catalog app | A phone app that sells every item in every colour. | On |
 | Everything is free | Catalog items cost nothing. | Off |
@@ -84,7 +79,7 @@ Press **F1**, open the **Mods** page, and pick **Island Plus**.
 | Homes app | A phone app to edit any villager's house, inside and outside. | On |
 | Wardrobe app | A phone app to choose what your villagers wear. | On |
 | Homes for Isabelle and the twins | A phone app: a home for Isabelle and one for Timmy and Tommy. They stay when this is off. | On |
-| Timmy and Tommy at home | Once they have one, Nook's Cranny closes at night and they are there. Off: the shop follows Shops never close, and the home stays empty. | On |
+| Timmy and Tommy at home | Once they have one, Nook's Cranny closes at night and they are there. Off: the shop follows Short Days' Shops never close, and the home stays empty. | On |
 | Isabelle at home | Once there is one, Isabelle is there from 9 PM to 6 AM and can be called to the office. Off: always at the desk. | On |
 | Isabelle in pajamas | At home, and when called at night. Off: Isabelle's usual clothes. | On |
 | Choose who moves in | A NookPhone app: any villager moves in at once, or stays as a guest. A change needs a restart. | On |
@@ -146,9 +141,6 @@ With `video.split_screen = 1` in the game's `config.ini`, each of you has a view
 - Guests are the game's own hotel guests: once the hotel is open, the game fills the list itself each day.
 - A villager you ask to leave is gone at once, and the island loads again around you.
 - A villager who still lives in a tent has no home to change: the house is there tomorrow.
-- The mod keeps the date, the bank account and the turnip prices of one island, in `user/mod_data/island_plus.json`. Before you start another island or switch to one, close the game and move that file away; put it back when you return to the first.
+- The mod keeps the bank account and the turnip prices of one island, in `user/mod_data/island_plus.json`, and Short Days the date, in `short_days.json`. Before you start another island or switch to one, close the game and move these files away; put them back when you return to the first.
 - Isabelle's home and the twins' home take the last two player houses: take one away before you play without the mod with a seventh player, or that player's tent is lost.
-- The island's first day is in your own time, and in an online session the day runs at its normal speed.
 - The campsite app invites only a villager who does not live on the island, and only once the island has a campsite.
-- A year of 20 days needs days of 20 minutes: with a longer day, a day of the year lasts longer.
-- The game's own clock stops at 2099; after that the island's year goes back to 2027.

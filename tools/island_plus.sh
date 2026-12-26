@@ -86,10 +86,18 @@ build() {
     --jobs "$JOBS" > private/logs/island_plus_prepare.log 2>&1 \
     || { tail -20 private/logs/island_plus_prepare.log; fail "the preparation failed: private/logs/island_plus_prepare.log"; }
   echo "3/3 the mod"
-  mkdir -p "$OUT/mods/island_plus"
-  rsync -a --delete mods/island_plus/ "$OUT/mods/island_plus/"
+  # Short Days was a part of Island Plus: it is on where that was, and stays off when somebody has turned it off since
+  local mod new_days=
+  [ ! -d mods/short_days ] || [ -d "$OUT/mods/short_days" ] || new_days=1
+  for mod in island_plus short_days; do
+    [ -d "mods/$mod" ] || continue
+    mkdir -p "$OUT/mods/$mod"; rsync -a --delete "mods/$mod/" "$OUT/mods/$mod/"
+  done
   install -D -m 755 "$B/acnh" "$OUT/bin/acnh.new" && mv "$OUT/bin/acnh.new" "$OUT/bin/acnh"
   [ -n "$(setting game.mods)" ] || echo 'game.mods = island_plus' >> "$OUT/config.ini"
+  if [ -n "$new_days" ] && setting game.mods | tr ',' '\n' | tr -d ' ' | grep -qx island_plus; then
+    sed -i -E '/^[[:space:]]*(game\.)?mods[[:space:]]*=/s/island_plus/&, short_days/' "$OUT/config.ini"
+  fi
   echo "Built $(git log -1 --format='%h %s')$([ -z "$(git status --porcelain -- runtime mods modkit)" ] || echo ', with changes that are not committed')"
   cd "$REPO"
   echo "Start it with: tools/island_plus.sh play$WHICH"
@@ -107,7 +115,7 @@ play() {
   export NX_DATA_ROOT=$OUT
   if [ ! -f "$OUT/user/device_save/main.dat" ]; then  # no island yet: its first day is played without the mod (its README)
     local mods
-    mods=$(setting game.mods | tr ',' '\n' | tr -d ' ' | grep -vx island_plus | paste -sd, - || true)
+    mods=$(setting game.mods | tr ',' '\n' | tr -d ' ' | grep -vxE 'island_plus|short_days' | paste -sd, - || true)
     case $(setting video.frame_rate) in 60) mods+=${mods:+,}speedfix60;; 120) mods+=${mods:+,}speedfix120;; esac
     export NX_MODS=$mods
     local text="New island: Island Plus waits. After your first night, save and end, then start the game again."

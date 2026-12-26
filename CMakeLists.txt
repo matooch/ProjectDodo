@@ -922,6 +922,7 @@ target_sources(${NX_GAME} PRIVATE runtime/src/mods.cpp runtime/src/agent_link.cp
 target_link_libraries(${NX_GAME} PRIVATE modkit)
 if(NX_GAME STREQUAL "acnh")
     modkit_embed(${NX_GAME} modkit_libs.h "struct=${CMAKE_SOURCE_DIR}/modkit/lib/struct.luau"
+        "shared=${CMAKE_SOURCE_DIR}/modkit/lib/shared.luau"
         "acnh=${CMAKE_SOURCE_DIR}/modkit/games/acnh/acnh.luau"
         "acnh/ui=${CMAKE_SOURCE_DIR}/modkit/games/acnh/ui.luau"
         "acnh/phone=${CMAKE_SOURCE_DIR}/modkit/games/acnh/phone.luau"

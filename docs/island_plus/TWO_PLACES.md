@@ -332,8 +332,21 @@ the buttons for pockets, phone or talk gets nothing. Whoever is leader has all o
 
 So when apart, each player is the leader of their own place. Seen with two residents for pockets, phone and trading;
 storage and decorating too (third gate).
-**When both are in one place, player 2 is a follower** without pockets or phone, as in the normal game. Settled: the user
-accepts this (25 December 2026). Apart, each is the leader of their own place.
+**When both are in one place, player 2 is a follower** without pockets or phone, as in the normal game. The user accepted this
+at first (25 December 2026), then asked for more: player 2 should play their own game, with their own pockets and
+conversations, and that as a part of this branch (26 December 2026).
+
+So together, too, player 2 gets as much of it as one place allows:
+
+| | What player 2 gets | How |
+|---|---|---|
+| **Finds of their own** | What they pick up, catch, dig up or shake down goes to their own pockets, and to the box in Resident Services only when those are full | Find where a follower's find is sent to the box, and offer it to that resident's pockets first |
+| **Leader by button** | Pockets, phone or talk open for them when they press the button; player 1 walks on as the follower | The game's own change of leader, without its scene, then the press is passed on. It waits while the leader is in a menu or talk |
+
+Both in a menu or talk at the same moment needs two places. Staying in two places also side by side is not proposed: each would
+see villagers and fish of their own, and the other player only as a figure that has to be drawn into the picture.
+
+What stays with player 1 throughout: visitors, going to other islands, saving and ending.
 
 ## The holes
 
@@ -356,7 +369,7 @@ accepts this (25 December 2026). Apart, each is the leader of their own place.
 
 ## The parts, in order
 
-The third gate is passed, and step 1 is shown in the probe. Steps 2 to 6 are not begun:
+The third gate is passed, and step 1 is shown in the probe. Steps 2 to 8 are not begun:
 
 1. **Our own split and join**, without phone, loading picture or moving anybody, and only when nothing is in progress. **Shown in the probe**
    (see above); to be written properly together with step 2.
@@ -365,6 +378,10 @@ The third gate is passed, and step 1 is shown in the probe. Steps 2 to 6 are not
 4. **The rules** of the table above: characters, leaving, controllers, the same item at once, clock. *Risk: medium, much work.*
 5. **Speed** at 120 fps with large buildings, game speed for 60 updates a place. *Risk: medium.*
 6. **Every building**, with the staff, then the 30 minutes of the brief. *Risk: medium.*
+7. **Finds of player 2's own** while together. It does not need the steps before. Check: full pockets, a restart, the counts of both.
+   *Risk: low to medium.*
+8. **Leader by button** while together. It does not need the steps before either. Check: the leader in a talk, and that views, clock, map and
+   phone sign follow. *Risk: medium.*
 
 For information: fewer buildings would not make this much smaller, since most of this is needed for the first one already.
 
